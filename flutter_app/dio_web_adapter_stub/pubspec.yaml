@@ -1,0 +1,8 @@
+name: dio_web_adapter
+version: 2.1.2
+description: "Local stub of dio_web_adapter to avoid web-only code during desktop builds."
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  dio: ^5.4.3

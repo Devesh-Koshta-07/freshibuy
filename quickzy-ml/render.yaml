@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: quickzy-ml
+    env: docker
+    region: ohio
+    plan: starter # ML tasks typically need at least starter or standard plans due to memory requirements
+    rootDir: quickzy-ml
+    envVars:
+      - key: MONGODB_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: PORT
+        value: 8000
+      - key: TRAIN_ON_STARTUP
+        value: "false"
+      - key: FRONTEND_URL
+        sync: false

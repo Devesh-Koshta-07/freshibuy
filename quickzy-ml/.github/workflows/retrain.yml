@@ -1,0 +1,50 @@
+name: FRESHIBY ML — Automated Model Retraining
+
+on:
+  schedule:
+    # Daily retraining at 2 AM UTC
+    - cron: '0 2 * * *'
+  workflow_dispatch: # Allow manual triggering
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          cd quickzy-ml
+          pip install -r requirements.txt
+
+      - name: Run training pipeline
+        env:
+          MONGODB_URL: ${{ secrets.MONGODB_URL }}
+        run: |
+          cd quickzy-ml
+          python train_all.py
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-models-${{ github.run_number }}
+          path: quickzy-ml/model_artifacts/
+          retention-days: 30
+
+      - name: Commit model artifacts (if changed)
+        run: |
+          cd quickzy-ml
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git add model_artifacts/ || true
+          git diff --staged --quiet || git commit -m "chore: update trained models [skip ci]"
+          git push || true

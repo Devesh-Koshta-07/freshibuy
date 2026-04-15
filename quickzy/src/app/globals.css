@@ -1,0 +1,215 @@
+﻿@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+  --freshiby-shell: #f6f9f6;
+  --freshiby-ink: #10251b;
+  --freshiby-accent: #163927;
+  --freshiby-lime: #a3e635;
+  --freshiby-panel-bg: rgba(255, 255, 255, 0.68);
+  --freshiby-panel-bg-strong: rgba(255, 255, 255, 0.78);
+  --freshiby-panel-border: rgba(255, 255, 255, 0.72);
+  --freshiby-panel-shadow: 0 36px 90px -58px rgba(7, 26, 19, 0.38);
+  --freshiby-chip-bg: rgba(255, 255, 255, 0.58);
+  --freshiby-chip-border: rgba(16, 37, 27, 0.08);
+}
+
+html.dark {
+  color-scheme: dark;
+  --freshiby-panel-bg: linear-gradient(135deg, rgba(18, 27, 25, 0.88), rgba(10, 17, 15, 0.88));
+  --freshiby-panel-bg-strong: linear-gradient(135deg, rgba(20, 30, 28, 0.96), rgba(8, 13, 11, 0.96));
+  --freshiby-panel-border: rgba(255, 255, 255, 0.1);
+  --freshiby-panel-shadow: 0 42px 110px -62px rgba(0, 0, 0, 0.82);
+  --freshiby-chip-bg: rgba(255, 255, 255, 0.06);
+  --freshiby-chip-border: rgba(255, 255, 255, 0.08);
+}
+
+body {
+  min-height: 100svh;
+  background: var(--freshiby-shell);
+  color: var(--freshiby-ink);
+  transition:
+    background-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(255, 138, 0, 0.08), transparent 38%),
+    radial-gradient(circle at 85% 10%, rgba(15, 61, 46, 0.06), transparent 42%);
+}
+
+html.dark body {
+  background: #0b1110;
+  color: #e5e7eb;
+  background-image:
+    radial-gradient(circle at 18% 0%, rgba(255, 138, 0, 0.14), transparent 36%),
+    radial-gradient(circle at 82% 12%, rgba(16, 185, 129, 0.12), transparent 44%);
+}
+
+::selection {
+  background: color-mix(in srgb, var(--freshiby-lime) 55%, white 45%);
+  color: var(--freshiby-ink);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.freshiby-luxe-page {
+  position: relative;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    linear-gradient(180deg, #08110e 0%, #0a1411 38%, #07110d 100%),
+    #08110e;
+  color: #eef7f1;
+}
+
+.freshiby-luxe-page::before,
+.freshiby-luxe-page::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(56px);
+  pointer-events: none;
+}
+
+.freshiby-luxe-page::before {
+  top: -18%;
+  left: -8%;
+  width: 32rem;
+  height: 32rem;
+  background: radial-gradient(circle, rgba(255, 132, 0, 0.24) 0%, rgba(255, 132, 0, 0.1) 30%, transparent 72%);
+}
+
+.freshiby-luxe-page::after {
+  right: -10%;
+  bottom: -24%;
+  width: 34rem;
+  height: 34rem;
+  background: radial-gradient(circle, rgba(34, 197, 94, 0.2) 0%, rgba(16, 185, 129, 0.08) 28%, transparent 72%);
+}
+
+.freshiby-luxe-page > * {
+  position: relative;
+  z-index: 1;
+}
+
+.freshiby-luxe-panel,
+.freshiby-luxe-panel-strong {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2rem;
+  border: 1px solid var(--freshiby-panel-border);
+  backdrop-filter: blur(26px);
+  box-shadow: var(--freshiby-panel-shadow);
+}
+
+.freshiby-luxe-panel {
+  background: var(--freshiby-panel-bg);
+}
+
+.freshiby-luxe-panel-strong {
+  background: var(--freshiby-panel-bg-strong);
+}
+
+.freshiby-luxe-panel::before,
+.freshiby-luxe-panel-strong::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 14% 0%, rgba(255, 166, 0, 0.14), transparent 34%),
+    radial-gradient(circle at 90% 10%, rgba(74, 222, 128, 0.12), transparent 36%);
+  opacity: 0.9;
+}
+
+.freshiby-luxe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 9999px;
+  border: 1px solid var(--freshiby-chip-border);
+  background: var(--freshiby-chip-bg);
+  padding: 0.75rem 1rem;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 16px 34px -28px rgba(6, 15, 13, 0.48);
+}
+
+.freshiby-luxe-input {
+  width: 100%;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(13, 19, 29, 0.88);
+  color: #eef7f1;
+  padding: 0.95rem 1rem;
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 20px 36px -30px rgba(0, 0, 0, 0.72);
+  transition:
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.freshiby-luxe-input::placeholder {
+  color: rgba(212, 220, 230, 0.48);
+}
+
+.freshiby-luxe-input:focus {
+  border-color: rgba(255, 171, 77, 0.6);
+  box-shadow:
+    0 0 0 4px rgba(255, 171, 77, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 20px 40px -32px rgba(255, 132, 0, 0.48);
+}
+
+.freshiby-luxe-divider {
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), transparent);
+}
+
+.freshiby-luxe-scroll {
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  scrollbar-width: thin;
+}
+
+.freshiby-luxe-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.freshiby-luxe-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.freshiby-luxe-scroll::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.42);
+}
+
+.freshiby-luxe-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(248, 250, 252, 0.32);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    fill 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    backdrop-filter 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
