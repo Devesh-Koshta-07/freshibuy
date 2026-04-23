@@ -26,7 +26,7 @@ interface RecommendedProduct {
 
 interface Props {
   title: string;
-  context: "homepage" | "product_detail" | "cart" | "frequently_bought_together";
+  context: "homepage" | "product_detail" | "cart" | "frequently_bought_together" | "reorder" | "collaborative" | "trending" | "combos" | "new-arrivals" | "time-based" | "search-zero" | "stock-this";
   productId?: string;
   icon?: string;
   limit?: number;
@@ -266,14 +266,14 @@ export default function RecommendationCarousel({
     >
       <div className="mb-4 flex items-center justify-between gap-3 px-1">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[#eef6ef] px-2 text-xs font-bold text-[#14532d] dark:bg-emerald-950/30 dark:text-emerald-300">
+          <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[rgba(245,114,10,0.14)] px-2 text-xs font-bold text-[#FBBF24]">
             {icon}
           </span>
           <div className="min-w-0">
-            <h3 className="truncate text-lg font-bold tracking-tight text-[#10251b] dark:text-[#eef7f1]">
+            <h3 className="truncate text-lg font-bold tracking-tight text-white">
               {title}
             </h3>
-            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#6f8378] dark:text-white/45">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)]">
               AI suggestions
             </p>
           </div>
@@ -282,14 +282,14 @@ export default function RecommendationCarousel({
         <div className="flex gap-1.5">
           <button
             onClick={() => scroll("left")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#dce6dc] bg-white text-[#6a7d73] transition hover:bg-[#f4f7f5] dark:border-[#1a2620] dark:bg-[#0d1412] dark:text-[#8aa195]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/6 text-white/78 transition hover:bg-white/10"
             aria-label={`Scroll ${title} left`}
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
           <button
             onClick={() => scroll("right")}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#dce6dc] bg-white text-[#6a7d73] transition hover:bg-[#f4f7f5] dark:border-[#1a2620] dark:bg-[#0d1412] dark:text-[#8aa195]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/6 text-white/78 transition hover:bg-white/10"
             aria-label={`Scroll ${title} right`}
           >
             <ChevronRight className="h-4 w-4" />
@@ -324,17 +324,17 @@ export default function RecommendationCarousel({
                   initial={{ opacity: 0, x: 30 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: index * 0.04 }}
-                  className="group relative w-[180px] flex-shrink-0 overflow-hidden rounded-2xl border border-[#dce6dc] bg-white shadow-sm transition-shadow hover:shadow-lg dark:border-[#1a2620] dark:bg-[#0d1412]"
+                  className="group relative w-[180px] flex-shrink-0 overflow-hidden rounded-2xl border border-white/80 bg-white shadow-[0_10px_22px_rgba(0,0,0,0.16)] transition-shadow hover:shadow-[0_18px_36px_rgba(0,0,0,0.22)]"
                   style={{ scrollSnapAlign: "start" }}
                 >
                   {discountActive ? (
-                    <span className="absolute right-2 top-2 z-10 rounded-full bg-[#ff7a00] px-2 py-0.5 text-[9px] font-bold text-white">
+                    <span className="absolute right-2 top-2 z-10 rounded-full bg-[#F5720A] px-2 py-0.5 text-[9px] font-bold text-white">
                       {Math.round(discount)}% OFF
                     </span>
                   ) : null}
 
                   <Link href={`/product/${product._id}`}>
-                    <div className="relative aspect-square border-b border-black/5 bg-white dark:border-white/5">
+                    <div className="relative aspect-square border-b border-black/5 bg-white">
                       <Image
                         src={getOptimizedImageUrl(product.image, 360)}
                         fill
@@ -349,24 +349,24 @@ export default function RecommendationCarousel({
 
                   <div className="flex flex-col gap-1.5 px-3 pb-3 pt-2.5">
                     {product.category ? (
-                      <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#16a34a]">
+                      <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-[#6B7D6B]">
                         {product.category}
                       </span>
                     ) : null}
 
                     <Link href={`/product/${product._id}`}>
-                      <h4 className="line-clamp-2 min-h-[2rem] text-[13px] font-semibold leading-tight text-[#10251b] transition-colors hover:text-[#16a34a] dark:text-[#eef7f1]">
+                      <h4 className="line-clamp-2 min-h-[2rem] text-[13px] font-medium leading-tight text-[#142114] transition-colors hover:text-[#16A34A]">
                         {product.name}
                       </h4>
                     </Link>
 
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-sm font-bold tabular-nums text-[#1f8a4d] dark:text-emerald-300">
+                      <span className="text-sm font-bold tabular-nums text-[#16A34A]">
                         {"\u20B9"}
                         {formatPrice(finalPrice)}
                       </span>
                       {discountActive ? (
-                        <span className="text-[10px] font-medium text-[#6a7d73] line-through">
+                        <span className="text-[10px] font-medium text-[#6B7D6B] line-through">
                           {"\u20B9"}
                           {formatPrice(product.price)}
                         </span>
@@ -374,7 +374,7 @@ export default function RecommendationCarousel({
                     </div>
 
                     {cartItem ? (
-                      <div className="mt-0.5 flex items-center justify-center rounded-full bg-[#16a34a] py-1.5 text-xs font-semibold text-white">
+                      <div className="mt-0.5 flex items-center justify-center rounded-full bg-[#22C55E] py-1.5 text-xs font-semibold text-white">
                         In Cart ({cartItem.quantity})
                       </div>
                     ) : (
@@ -386,7 +386,7 @@ export default function RecommendationCarousel({
                         }}
                         className={`mt-0.5 inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-xs font-semibold text-white transition ${
                           inStock
-                            ? "bg-[#16a34a] hover:bg-[#128a3f] active:scale-95"
+                            ? "bg-[#22C55E] hover:bg-[#16A34A] active:scale-95"
                             : "cursor-not-allowed bg-slate-400"
                         }`}
                       >

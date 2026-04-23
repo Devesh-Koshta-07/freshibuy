@@ -1,6 +1,5 @@
-import ModerationSellerRequestsClient from './ModerationSellerRequestsClient'
+import { redirect } from 'next/navigation'
 
 export default function ModerationSellerRequestsPage() {
-  return <ModerationSellerRequestsClient />
+  redirect('/moderator')
 }
-

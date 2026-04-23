@@ -74,7 +74,7 @@ export default function ProgressiveProductGrid({
           {Array.from({ length: Math.min(incrementCount, items.length - safeVisibleCount) }).map((_, index) => (
             <div
               key={`progressive-placeholder-${index}`}
-              className="h-[340px] animate-pulse rounded-[1.6rem] border border-[#dce5dd] bg-white/70 dark:border-[#24342d] dark:bg-white/5"
+              className="freshiby-skeleton h-[340px] rounded-[1rem] border border-white/10 bg-white/6"
             />
           ))}
         </div>

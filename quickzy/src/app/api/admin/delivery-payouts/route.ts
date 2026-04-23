@@ -6,10 +6,12 @@ import connectDB from '@/lib/db'
 import {
   calculateDeliveryCommission,
   isDeliveryPayoutWindow,
+  type DeliveryPayoutPreference,
   payoutCadenceFromWindow,
   resolveDeliveryPayoutStart,
   resolveOrderDeliveryDate,
 } from '@/lib/deliveryFinance'
+import { isAdminOrAbove } from '@/lib/rbac'
 import DeliveryPayout from '@/models/deliveryPayout.model'
 import Order from '@/models/order.model'
 import User from '@/models/user.model'
@@ -33,11 +35,11 @@ const serializeDate = (value?: Date | null) => (value ? value.toISOString() : nu
 export async function GET() {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const storeId = session.user.id
+    const storeId = session?.user?.id
     if (!storeId) {
       return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
@@ -67,22 +69,31 @@ export async function GET() {
       ),
     )
 
-    const deliveryBoyDocs = deliveryBoyIds.length
-      ? ((await User.find({ _id: { $in: deliveryBoyIds } }).select('name mobile image').lean()) as Array<{
+    const deliveryBoyDocsWithPreferences = deliveryBoyIds.length
+      ? ((await User.find({ _id: { $in: deliveryBoyIds } })
+          .select('name mobile image deliveryPayoutPreference')
+          .lean()) as Array<{
           _id: mongoose.Types.ObjectId
           name?: string
           mobile?: string
           image?: string
+          deliveryPayoutPreference?: DeliveryPayoutPreference
         }>)
       : []
 
     const deliveryBoyMeta = new Map(
-      deliveryBoyDocs.map((doc) => [
+      deliveryBoyDocsWithPreferences.map((doc) => [
         String(doc._id),
         {
           name: doc.name?.trim() || 'Delivery Partner',
           mobile: doc.mobile?.trim() || '',
           image: doc.image?.trim() || '',
+          payoutPreference:
+            doc.deliveryPayoutPreference === 'daily' ||
+            doc.deliveryPayoutPreference === 'weekly' ||
+            doc.deliveryPayoutPreference === 'monthly'
+              ? doc.deliveryPayoutPreference
+              : 'weekly',
         },
       ]),
     )
@@ -112,6 +123,7 @@ export async function GET() {
         deliveryBoyName: string
         deliveryBoyMobile: string
         deliveryBoyImage: string
+        payoutPreference: DeliveryPayoutPreference
         deliveredOrderCount: number
         totalDeliveredValue: number
         outstandingOrderCount: number
@@ -132,6 +144,7 @@ export async function GET() {
         name: 'Delivery Partner',
         mobile: '',
         image: '',
+        payoutPreference: 'weekly' as const,
       }
 
       const current =
@@ -141,6 +154,7 @@ export async function GET() {
           deliveryBoyName: meta.name,
           deliveryBoyMobile: meta.mobile,
           deliveryBoyImage: meta.image,
+          payoutPreference: meta.payoutPreference,
           deliveredOrderCount: 0,
           totalDeliveredValue: 0,
           outstandingOrderCount: 0,
@@ -185,7 +199,31 @@ export async function GET() {
       if (!deliveryBoyId) continue
 
       const current = partnerMap.get(deliveryBoyId)
-      if (!current) continue
+      if (!current) {
+        const meta = deliveryBoyMeta.get(deliveryBoyId) ?? {
+          name: 'Delivery Partner',
+          mobile: '',
+          image: '',
+          payoutPreference: 'weekly' as const,
+        }
+        partnerMap.set(deliveryBoyId, {
+          deliveryBoyId,
+          deliveryBoyName: meta.name,
+          deliveryBoyMobile: meta.mobile,
+          deliveryBoyImage: meta.image,
+          payoutPreference: meta.payoutPreference,
+          deliveredOrderCount: 0,
+          totalDeliveredValue: 0,
+          outstandingOrderCount: 0,
+          outstandingCommission: 0,
+          todayCommissionAvailable: 0,
+          weeklyCommissionAvailable: 0,
+          monthlyCommissionAvailable: 0,
+          paidCommission: paidCommissionByBoy.get(deliveryBoyId) ?? 0,
+          lastPaidAt: payout.paidAt ? new Date(payout.paidAt).toISOString() : null,
+        })
+        continue
+      }
       if (!current.lastPaidAt && payout.paidAt) {
         current.lastPaidAt = new Date(payout.paidAt).toISOString()
       }
@@ -227,7 +265,7 @@ export async function GET() {
     return NextResponse.json({
       totals: {
         outstandingCommission: partners.reduce((total, partner) => total + partner.outstandingCommission, 0),
-        paidCommission: recentPayouts.reduce((total, payout) => total + payout.commissionAmount, 0),
+        paidCommission: payouts.reduce((total, payout) => total + (payout.commissionAmount ?? 0), 0),
       },
       partners,
       recentPayouts,
@@ -241,11 +279,11 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const storeId = session.user.id
+    const storeId = session?.user?.id
     if (!storeId) {
       return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
@@ -318,7 +356,7 @@ export async function POST(request: NextRequest) {
       coveredFrom: startDate,
       coveredTo: now,
       paidAt: now,
-      paidBy: session.user.id,
+      paidBy: storeId,
       notes,
     })
 

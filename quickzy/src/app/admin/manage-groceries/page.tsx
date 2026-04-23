@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import connectDB from "@/lib/db";
+import { isAdminOrAbove } from "@/lib/rbac";
 import Grocery from "@/models/grocery.model";
 import ManageGroceriesClient from "./ManageGroceriesClient";
 
@@ -67,7 +68,7 @@ export default async function ManageGroceriesPage() {
   if (!userId) {
     redirect("/signin");
   }
-  if (role !== "admin") {
+  if (!isAdminOrAbove(role)) {
     redirect("/unauthorized");
   }
 

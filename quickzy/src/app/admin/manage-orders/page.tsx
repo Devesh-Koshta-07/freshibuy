@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 
 import { auth } from '@/auth'
 import connectDB from '@/lib/db'
+import { isAdminOrAbove } from '@/lib/rbac'
 import { getManageOrdersView, type PlainOrder } from '@/lib/admin/manageOrders'
 
 import ManageOrdersClient from './ManageOrdersClient'
@@ -14,7 +15,7 @@ export default async function ManageOrdersPage() {
   if (!userId) {
     redirect('/signin')
   }
-  if (role !== 'admin') {
+  if (!isAdminOrAbove(role)) {
     redirect('/unauthorized')
   }
 

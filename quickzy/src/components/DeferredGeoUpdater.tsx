@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
+import type { Role } from '@/lib/rbac'
 
 const GeoUpdater = dynamic(() => import('./GeoUpdater'), {
   ssr: false,
@@ -13,7 +14,7 @@ export default function DeferredGeoUpdater({
   timeoutMs = 1200,
 }: {
   userId: string
-  role?: 'user' | 'deliveryboy' | 'admin'
+  role?: Role
   timeoutMs?: number
 }) {
   const [shouldRender, setShouldRender] = useState(false)

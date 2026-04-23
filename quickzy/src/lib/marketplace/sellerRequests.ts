@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 
 import connectDB from '@/lib/db'
+import { isAdminOrAbove } from '@/lib/rbac'
 import Grocery from '@/models/grocery.model'
 import SellerRequest, { type ISellerRequest } from '@/models/sellerRequest.model'
 import User from '@/models/user.model'
@@ -10,7 +11,7 @@ import { SELLER_REQUESTS_PER_DAY_LIMIT } from './constants'
 export async function ensureStoreOwner(storeId: mongoose.Types.ObjectId) {
   await connectDB()
   const store = (await User.findById(storeId).select('role').lean()) as { role?: unknown } | null
-  if (!store || store.role !== 'admin') {
+  if (!store || !isAdminOrAbove(store.role as string | undefined)) {
     return { ok: false as const, status: 404 as const, message: 'Store not found' }
   }
   return { ok: true as const }

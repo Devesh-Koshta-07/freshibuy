@@ -7,6 +7,7 @@ import { calculateDeliveryCommission, resolveOrderDeliveryDate } from '@/lib/del
 import CodSettlement from '@/models/codSettlement.model'
 import DeliveryPayout from '@/models/deliveryPayout.model'
 import Order from '@/models/order.model'
+import User from '@/models/user.model'
 
 type LeanDeliveredOrder = {
   _id: string
@@ -57,7 +58,7 @@ export async function GET() {
 
     const deliveryBoyId = session.user.id
 
-    const [orders, settlements, payouts] = await Promise.all([
+    const [orders, settlements, payouts, deliveryBoy] = await Promise.all([
       (Order.find({
         assignedDeliveryBoy: deliveryBoyId,
         status: 'delivered',
@@ -73,6 +74,7 @@ export async function GET() {
         .sort({ paidAt: -1 })
         .select('orders commissionAmount cadence paidAt notes')
         .lean()) as Promise<LeanPayout[]>,
+      User.findById(deliveryBoyId).select('deliveryPayoutPreference').lean(),
     ])
 
     const paidOrderIds = new Set<string>()
@@ -244,6 +246,8 @@ export async function GET() {
     }))
 
     return NextResponse.json({
+      payoutPreference:
+        typeof deliveryBoy?.deliveryPayoutPreference === 'string' ? deliveryBoy.deliveryPayoutPreference : 'weekly',
       periods,
       balances: {
         commissionPendingFromAdmin: periods.lifetime.commissionPending,

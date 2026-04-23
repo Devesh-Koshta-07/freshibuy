@@ -1,42 +1,110 @@
-﻿'use client'
+'use client'
 
 import Image from 'next/image'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useEffect, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-import { CheckCircle2, Clock, Loader2, PackagePlus, Sparkles, Store, UserCircle2, Wallet, XCircle } from 'lucide-react'
+import {
+  ArrowRight,
+  Bell,
+  Crown,
+  Loader2,
+  Package,
+  Save,
+  Sparkles,
+  UserCircle2,
+  Wallet,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
 
 import Nav from '@/components/Nav'
-import { PRODUCT_CATEGORIES, PRODUCT_UNITS } from '@/lib/marketplace/constants'
-import { useSellerWorkspace, type SellerRequestItem } from '@/hooks/useSellerWorkspace'
 import type { IUser } from '@/redux/userSlice'
 
 const safeText = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
-const money = (amount: number) => `${'\u20B9'}${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.max(0, amount))}`
+const money = (amount: number) =>
+  `${'\u20B9'}${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.max(0, amount))}`
 
-function StatusPill({ status }: { status: SellerRequestItem['status'] }) {
-  const base = 'inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-semibold shadow-sm'
-  if (status === 'approved') {
-    return (
-      <span className={`${base} border-emerald-300/16 bg-emerald-400/10 text-emerald-100`}>
-        <CheckCircle2 className="h-3.5 w-3.5" /> Approved
-      </span>
-    )
-  }
-  if (status === 'rejected') {
-    return (
-      <span className={`${base} border-red-300/16 bg-red-400/10 text-red-100`}>
-        <XCircle className="h-3.5 w-3.5" /> Rejected
-      </span>
-    )
-  }
-  return (
-    <span className={`${base} border-white/10 bg-white/[0.04] text-white/68`}>
-      <Clock className="h-3.5 w-3.5" /> Pending
-    </span>
-  )
+const formatDate = (value?: string | Date | null) => {
+  if (!value) return 'Not available'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Not available'
+  return date.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 }
 
-function StatCard({ label, value, hint }: { label: string; value: string; hint: string }) {
+const formatRelativeDate = (value?: string | Date | null) => {
+  if (!value) return 'Just now'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Just now'
+
+  const diffMs = Date.now() - date.getTime()
+  const minutes = Math.max(1, Math.floor(diffMs / 60000))
+  if (minutes < 60) return `${minutes}m ago`
+
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+
+  return formatDate(date)
+}
+
+type ProfileData = {
+  _id: string
+  name: string | null
+  email: string
+  mobile: string | null
+  role: string
+  createdAt?: string
+}
+
+type WalletTransaction = {
+  _id?: string
+  type: 'credit' | 'debit'
+  amount: number
+  reason: string
+  createdAt: string
+  expiresAt?: string | null
+}
+
+type WalletHistory = {
+  balance: number
+  transactions: WalletTransaction[]
+  total: number
+}
+
+type ProStatus = {
+  isPro: boolean
+  pro?: {
+    startDate: string
+    endDate: string
+    creditMultiplier: number
+  } | null
+}
+
+type NotificationItem = {
+  _id: string
+  title?: string
+  message?: string
+  href?: string
+  readAt?: string | null
+  createdAt?: string
+}
+
+function StatCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string
+  value: string
+  hint: string
+}) {
   return (
     <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_20px_44px_-34px_rgba(0,0,0,0.72)]">
       <p className="text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-white/36">{label}</p>
@@ -48,41 +116,137 @@ function StatCard({ label, value, hint }: { label: string; value: string; hint: 
 
 export default function MyAccountClient({ user }: { user: IUser }) {
   const reduceMotion = useReducedMotion()
-  const {
-    stores,
-    requests,
-    earnings,
-    loading,
-    submitting,
-    productName,
-    setProductName,
-    productDescription,
-    setProductDescription,
-    productCategory,
-    setProductCategory,
-    productUnit,
-    setProductUnit,
-    productPrice,
-    setProductPrice,
-    availableQuantity,
-    setAvailableQuantity,
-    pickupLocation,
-    setPickupLocation,
-    suggestedStore,
-    setSuggestedStore,
-    commissionOfferPercentage,
-    setCommissionOfferPercentage,
-    images,
-    fileRef,
-    loadAll,
-    onPickImages,
-    submit,
-    actOnRequest,
-    stats,
-  } = useSellerWorkspace()
+  const router = useRouter()
+  const [loading, setLoading] = useState(true)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [profile, setProfile] = useState<ProfileData>({
+    _id: String(user._id ?? ''),
+    name: user.name ?? '',
+    email: user.email ?? '',
+    mobile: user.mobile ?? '',
+    role: user.role ?? 'user',
+  })
+  const [form, setForm] = useState({
+    name: user.name ?? '',
+    mobile: user.mobile ?? '',
+  })
+  const [wallet, setWallet] = useState<WalletHistory>({ balance: 0, transactions: [], total: 0 })
+  const [proStatus, setProStatus] = useState<ProStatus>({ isPro: false, pro: null })
+  const [notifications, setNotifications] = useState<NotificationItem[]>([])
+  const [unreadCount, setUnreadCount] = useState(0)
 
-  const panel = 'freshiby-luxe-panel-strong p-6 sm:p-7'
-  const inputClass = 'freshiby-luxe-input text-sm'
+  const loadAccountData = async (silent = false) => {
+    if (silent) {
+      setRefreshing(true)
+    } else {
+      setLoading(true)
+    }
+
+    try {
+      const [profileRes, walletRes, proRes, notificationsRes] = await Promise.all([
+        fetch('/api/user/profile', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/wallet/history?limit=5', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/user/pro/subscribe', { credentials: 'include', cache: 'no-store' }),
+        fetch('/api/notifications?limit=5', { credentials: 'include', cache: 'no-store' }),
+      ])
+
+      const [profileJson, walletJson, proJson, notificationsJson] = await Promise.all([
+        profileRes.json().catch(() => null),
+        walletRes.json().catch(() => null),
+        proRes.json().catch(() => null),
+        notificationsRes.json().catch(() => null),
+      ])
+
+      if (profileRes.ok && profileJson) {
+        const nextProfile = profileJson as ProfileData
+        setProfile(nextProfile)
+        setForm({
+          name: safeText(nextProfile.name) || user.name || '',
+          mobile: safeText(nextProfile.mobile) || user.mobile || '',
+        })
+      }
+
+      if (walletRes.ok && walletJson) {
+        setWallet({
+          balance: Number(walletJson.balance ?? 0),
+          transactions: Array.isArray(walletJson.transactions) ? walletJson.transactions : [],
+          total: Number(walletJson.total ?? 0),
+        })
+      }
+
+      if (proRes.ok && proJson) {
+        setProStatus(proJson as ProStatus)
+      }
+
+      if (notificationsRes.ok && notificationsJson) {
+        setNotifications(Array.isArray(notificationsJson.items) ? notificationsJson.items : [])
+        setUnreadCount(Number(notificationsJson.unreadCount ?? 0))
+      }
+    } catch (error) {
+      console.error(error)
+      toast.error('Unable to refresh account details right now.')
+    } finally {
+      setLoading(false)
+      setRefreshing(false)
+    }
+  }
+
+  useEffect(() => {
+    void loadAccountData()
+  }, [])
+
+  const saveProfile = async () => {
+    try {
+      setSavingProfile(true)
+
+      const response = await fetch('/api/user/profile', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          mobile: form.mobile.trim(),
+        }),
+      })
+
+      const payload = await response.json().catch(() => null)
+      if (!response.ok) {
+        throw new Error(typeof payload?.message === 'string' ? payload.message : 'Failed to update profile.')
+      }
+
+      toast.success('Profile updated.')
+      await loadAccountData(true)
+      router.refresh()
+    } catch (error) {
+      console.error(error)
+      toast.error(error instanceof Error ? error.message : 'Failed to update profile.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
+
+  const displayRole = useMemo(() => {
+    if (profile.role === 'deliveryboy') return 'Delivery Partner'
+    if (profile.role === 'moderator') return 'Platform Moderator'
+    if (profile.role === 'admin') return 'Store Admin'
+    if (profile.role === 'superadmin') return 'Super Admin'
+    return 'Shopper'
+  }, [profile.role])
+
+  if (loading) {
+    return (
+      <div className="freshiby-luxe-page">
+        <Nav user={user} />
+        <main className="mx-auto flex min-h-[70vh] w-[92%] max-w-7xl items-center justify-center pt-24 sm:pt-28">
+          <div className="freshiby-luxe-panel inline-flex items-center gap-3 px-6 py-5 text-white/72">
+            <Loader2 className="h-5 w-5 animate-spin text-orange-200" />
+            Loading your account studio...
+          </div>
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="freshiby-luxe-page">
@@ -91,301 +255,293 @@ export default function MyAccountClient({ user }: { user: IUser }) {
       <main className="mx-auto w-[92%] max-w-7xl pb-24 pt-24 sm:pt-28">
         <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <p className="text-[0.78rem] font-semibold uppercase tracking-[0.3em] text-emerald-300/88">My account</p>
-            <h1 className="mt-3 text-4xl font-bold tracking-[-0.05em] text-white sm:text-[3.35rem]">Sell on Freshiby</h1>
+            <p className="text-[0.78rem] font-semibold uppercase tracking-[0.3em] text-emerald-300/88">
+              Account studio
+            </p>
+            <h1 className="mt-3 text-4xl font-bold tracking-[-0.05em] text-white sm:text-[3.35rem]">
+              Rewards, profile, and subscription control.
+            </h1>
             <p className="mt-3 text-sm leading-8 text-white/56 sm:text-[1.03rem]">
-              Manage your seller profile, submit products to stores, review counter offers, and keep your request pipeline moving.
+              This is your personal Freshiby hub now. Track wallet rewards, manage Pro membership, update profile
+              details, follow orders, and keep FreshPulse close without the old seller-intake clutter.
             </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <Link href="/user/seller" className="freshiby-luxe-chip text-sm font-semibold text-white/80">
-              <Store className="h-4 w-4 text-orange-200/80" />
-              Seller dashboard
+            <Link href="/user/my-order" className="freshiby-luxe-chip text-sm font-semibold text-white/80">
+              <Package className="h-4 w-4 text-emerald-200/80" />
+              My orders
             </Link>
-            <button onClick={() => void loadAll()} className="freshiby-luxe-chip text-sm font-semibold text-white/70">
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4 text-emerald-300" />}
-              Refresh data
+            <Link href="/demand" className="freshiby-luxe-chip text-sm font-semibold text-white/80">
+              <Sparkles className="h-4 w-4 text-orange-200/80" />
+              FreshPulse
+            </Link>
+            <Link href="/pro" className="freshiby-luxe-chip text-sm font-semibold text-white/80">
+              <Crown className="h-4 w-4 text-amber-200/85" />
+              Pro membership
+            </Link>
+            <button onClick={() => void loadAccountData(true)} className="freshiby-luxe-chip text-sm font-semibold text-white/70">
+              {refreshing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4 text-emerald-300" />}
+              Refresh
             </button>
           </div>
         </header>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[1.15fr_0.85fr]">
-          <section className={panel}>
+        <section className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Wallet balance"
+            value={money(wallet.balance)}
+            hint={`${wallet.total} reward transaction${wallet.total === 1 ? '' : 's'} recorded`}
+          />
+          <StatCard
+            label="Unread alerts"
+            value={String(unreadCount)}
+            hint={unreadCount ? 'Fresh platform activity waiting' : 'You are fully caught up'}
+          />
+          <StatCard
+            label="Membership"
+            value={proStatus.isPro ? 'Pro active' : 'Standard'}
+            hint={proStatus.isPro && proStatus.pro ? `Runs until ${formatDate(proStatus.pro.endDate)}` : 'Upgrade for 2x rewards'}
+          />
+          <StatCard
+            label="Member since"
+            value={formatDate(profile.createdAt)}
+            hint={displayRole}
+          />
+        </section>
+
+        <div className="mt-8 grid gap-6 xl:grid-cols-[0.92fr_1.08fr]">
+          <section className="freshiby-luxe-panel-strong p-6 sm:p-7">
             <div className="relative z-[1]">
-              <div className="mb-5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-orange-200/80">Seller intake</p>
-                  <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">List a new product</h2>
+              <div className="flex items-start gap-4">
+                <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06]">
+                  {user.image ? (
+                    <Image src={user.image} alt={user.name} fill className="object-cover" sizes="64px" />
+                  ) : (
+                    <UserCircle2 className="h-10 w-10 text-white/52" />
+                  )}
                 </div>
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-300/18 bg-orange-400/10 text-orange-100 shadow-[0_18px_36px_-24px_rgba(255,132,0,0.55)]">
-                  <PackagePlus className="h-5 w-5" />
+                <div className="min-w-0">
+                  <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-emerald-200/76">
+                    Account profile
+                  </p>
+                  <h2 className="mt-2 truncate text-2xl font-bold tracking-[-0.04em] text-white">{profile.name || user.name}</h2>
+                  <p className="mt-1 truncate text-sm text-white/50">{profile.email}</p>
+                  <p className="mt-2 text-xs uppercase tracking-[0.24em] text-orange-200/76">{displayRole}</p>
                 </div>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Product name</label>
-                  <input value={productName} onChange={(event) => setProductName(event.target.value)} className={inputClass} />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Description</label>
-                  <textarea
-                    value={productDescription}
-                    onChange={(event) => setProductDescription(event.target.value)}
-                    className={`${inputClass} min-h-[132px] py-3`}
-                  />
-                </div>
-
+              <div className="mt-6 grid gap-4">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Category</label>
-                  <select value={productCategory} onChange={(event) => setProductCategory(event.target.value)} className={inputClass}>
-                    {PRODUCT_CATEGORIES.map((category) => (
-                      <option key={category}>{category}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Unit</label>
-                  <select value={productUnit} onChange={(event) => setProductUnit(event.target.value)} className={inputClass}>
-                    {PRODUCT_UNITS.map((unit) => (
-                      <option key={unit}>{unit}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Price</label>
-                  <input value={productPrice} onChange={(event) => setProductPrice(event.target.value)} className={inputClass} inputMode="numeric" />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Quantity</label>
-                  <input value={availableQuantity} onChange={(event) => setAvailableQuantity(event.target.value)} className={inputClass} inputMode="numeric" />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Pickup location</label>
-                  <input value={pickupLocation} onChange={(event) => setPickupLocation(event.target.value)} className={inputClass} />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Store target</label>
-                  <select value={suggestedStore} onChange={(event) => setSuggestedStore(event.target.value)} className={inputClass}>
-                    <option value="">Choose a store</option>
-                    {stores.map((store) => (
-                      <option key={store._id} value={store._id}>
-                        {store.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Commission offer</label>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Full name</label>
                   <input
-                    value={commissionOfferPercentage}
-                    onChange={(event) => setCommissionOfferPercentage(event.target.value)}
-                    className={inputClass}
-                    inputMode="numeric"
+                    value={form.name}
+                    onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))}
+                    className="freshiby-luxe-input text-sm"
                   />
                 </div>
 
-                <div className="sm:col-span-2 rounded-[22px] border border-white/10 bg-white/[0.04] p-4">
-                  <label className="mb-3 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Images up to 6</label>
+                <div>
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-white/38">Mobile</label>
                   <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    multiple
-                    onChange={(event) => onPickImages(event.target.files)}
-                    className="block w-full text-sm text-white/58 file:mr-3 file:rounded-2xl file:border-0 file:bg-gradient-to-r file:from-orange-500 file:to-orange-400 file:px-4 file:py-2.5 file:text-sm file:font-semibold file:text-white hover:file:opacity-90"
+                    value={form.mobile}
+                    onChange={(event) => setForm((current) => ({ ...current, mobile: event.target.value }))}
+                    className="freshiby-luxe-input text-sm"
+                    inputMode="tel"
                   />
-                  <p className="mt-3 text-xs text-white/44">
-                    {images.length ? `${images.length} image(s) selected.` : 'Use bright, clean product photography for faster approval.'}
-                  </p>
+                </div>
+
+                <div className="rounded-[22px] border border-white/10 bg-white/[0.04] p-4 text-sm text-white/56">
+                  Use this panel for profile cleanup and contact updates. Subscription perks, rewards, and FreshPulse
+                  access now live elsewhere in the page instead of the old seller submission form.
                 </div>
               </div>
 
               <motion.button
                 type="button"
                 whileHover={reduceMotion ? undefined : { y: -1 }}
-                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                onClick={() => void submit()}
-                disabled={submitting || stores.length === 0}
+                whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+                onClick={() => void saveProfile()}
+                disabled={savingProfile}
                 className={[
                   'mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[20px] px-4 text-sm font-semibold text-white transition',
-                  submitting || stores.length === 0
+                  savingProfile
                     ? 'cursor-not-allowed bg-white/[0.08] text-white/45'
                     : 'bg-gradient-to-r from-orange-500 to-orange-400 shadow-[0_22px_48px_-26px_rgba(255,132,0,0.6)] hover:-translate-y-0.5',
                 ].join(' ')}
               >
-                {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackagePlus className="h-4 w-4" />}
-                {stores.length === 0 ? 'No stores available yet' : 'Submit product request'}
+                {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Save profile
               </motion.button>
             </div>
           </section>
 
-          <div className="space-y-6">
-            <section className="freshiby-luxe-panel p-6">
+          <section className="grid gap-6">
+            <div className="freshiby-luxe-panel p-6">
               <div className="relative z-[1]">
-                <div className="flex items-start gap-4">
-                  <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-3xl border border-white/10 bg-white/[0.06]">
-                    {user.image ? <Image src={user.image} alt={user.name} fill className="object-cover" sizes="64px" /> : <UserCircle2 className="h-10 w-10 text-white/52" />}
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-orange-200/76">
+                      Pro membership
+                    </p>
+                    <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">
+                      {proStatus.isPro ? 'Freshiby Pro is active' : 'Unlock Freshiby Pro'}
+                    </h2>
+                    <p className="mt-3 max-w-2xl text-sm leading-7 text-white/56">
+                      {proStatus.isPro && proStatus.pro
+                        ? `Your membership is active until ${formatDate(proStatus.pro.endDate)} with a ${proStatus.pro.creditMultiplier}x credit multiplier.`
+                        : 'Upgrade for 2x rewards, early FreshPulse signal access, and premium retention perks at Rs99/month.'}
+                    </p>
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-emerald-200/76">Account profile</p>
-                    <h2 className="mt-2 truncate text-2xl font-bold tracking-[-0.04em] text-white">{user.name}</h2>
-                    <p className="mt-1 truncate text-sm text-white/50">{user.email}</p>
+
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-amber-300/18 bg-amber-400/10 text-amber-100 shadow-[0_18px_36px_-24px_rgba(255,179,0,0.45)]">
+                    <Crown className="h-5 w-5" />
                   </div>
                 </div>
 
                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                  <StatCard label="Approved" value={String(stats.approvedRequests)} hint="Products already listed" />
-                  <StatCard label="Selling" value={String(stats.sellingProducts)} hint="Products with earnings activity" />
-                  <StatCard label="Pending" value={String(stats.pendingRequests)} hint="Waiting for store review" />
-                  <StatCard label="Earnings" value={money(stats.totalEarnings)} hint="Lifetime seller share" />
+                  <StatCard label="Wallet multiplier" value={proStatus.isPro && proStatus.pro ? `${proStatus.pro.creditMultiplier}x` : '1x'} hint="Applied to future reward events" />
+                  <StatCard label="Membership tier" value={proStatus.isPro ? 'Pro' : 'Standard'} hint={proStatus.isPro ? 'Premium perks unlocked' : 'Upgrade available now'} />
                 </div>
-              </div>
-            </section>
 
-            <section className="freshiby-luxe-panel p-6">
+                <Link
+                  href="/pro"
+                  className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-[20px] border border-white/10 bg-white/[0.04] px-4 py-3.5 text-sm font-semibold text-white/84 transition hover:border-white/16 hover:bg-white/[0.06]"
+                >
+                  {proStatus.isPro ? 'Manage membership' : 'Open Pro checkout'}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="freshiby-luxe-panel p-6">
               <div className="relative z-[1]">
-                <div className="mb-4 flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-orange-200/76">
-                  <Sparkles className="h-4 w-4" />
-                  Marketplace pulse
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-emerald-200/76">
+                      Rewards wallet
+                    </p>
+                    <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">{money(wallet.balance)}</h2>
+                    <p className="mt-3 max-w-2xl text-sm leading-7 text-white/56">
+                      Wallet rewards from demand fulfillment, Pro bonuses, and platform credits collect here. Recent
+                      movements are shown below.
+                    </p>
+                  </div>
+
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-300/18 bg-emerald-400/10 text-emerald-100 shadow-[0_18px_36px_-24px_rgba(16,185,129,0.45)]">
+                    <Wallet className="h-5 w-5" />
+                  </div>
                 </div>
-                <div className="space-y-3 text-sm text-white/58">
-                  <div className="flex items-center justify-between rounded-[18px] border border-white/10 bg-white/[0.04] px-4 py-3">
-                    <span>Connected stores</span>
-                    <span className="font-semibold text-white">{stats.connectedStores}</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-[18px] border border-white/10 bg-white/[0.04] px-4 py-3">
-                    <span>Acceptance rate</span>
-                    <span className="font-semibold text-white">{stats.requestAcceptanceRate}%</span>
-                  </div>
-                  <div className="flex items-center justify-between rounded-[18px] border border-white/10 bg-white/[0.04] px-4 py-3">
-                    <span>Gross merchandise handled</span>
-                    <span className="font-semibold text-white">{money(stats.grossRevenue)}</span>
-                  </div>
+
+                <div className="mt-5 space-y-3">
+                  {wallet.transactions.length ? (
+                    wallet.transactions.map((transaction) => (
+                      <div
+                        key={transaction._id ?? `${transaction.reason}-${transaction.createdAt}`}
+                        className="flex items-start justify-between gap-3 rounded-[18px] border border-white/10 bg-white/[0.04] px-4 py-4"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-white">{transaction.reason || 'Wallet activity'}</p>
+                          <p className="mt-1 text-xs text-white/42">{formatRelativeDate(transaction.createdAt)}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className={`text-sm font-bold ${transaction.type === 'credit' ? 'text-emerald-200' : 'text-orange-200'}`}>
+                            {transaction.type === 'credit' ? '+' : '-'}
+                            {money(Number(transaction.amount ?? 0))}
+                          </p>
+                          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-white/34">{transaction.type}</p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-[22px] border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-sm text-white/48">
+                      Reward activity will appear here once the platform credits your wallet.
+                    </div>
+                  )}
                 </div>
               </div>
-            </section>
-          </div>
+            </div>
+          </section>
         </div>
 
-        <div className="mt-8 grid gap-6 xl:grid-cols-[1.08fr_0.92fr]">
-          <section className={panel}>
+        <section className="mt-6 grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+          <div className="freshiby-luxe-panel p-6">
             <div className="relative z-[1]">
-              <div className="mb-5 flex items-center justify-between gap-3">
+              <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-orange-200/76">
+                Quick paths
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">Keep the high-intent flows close.</h2>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                <Link href="/user/my-order" className="rounded-[20px] border border-white/10 bg-white/[0.04] p-4 text-white/82 transition hover:border-white/16 hover:bg-white/[0.06]">
+                  <Package className="h-5 w-5 text-emerald-200" />
+                  <p className="mt-4 text-sm font-semibold">Orders</p>
+                  <p className="mt-2 text-xs leading-6 text-white/48">Track live deliveries, statuses, and history.</p>
+                </Link>
+                <Link href="/demand" className="rounded-[20px] border border-white/10 bg-white/[0.04] p-4 text-white/82 transition hover:border-white/16 hover:bg-white/[0.06]">
+                  <Sparkles className="h-5 w-5 text-orange-200" />
+                  <p className="mt-4 text-sm font-semibold">FreshPulse</p>
+                  <p className="mt-2 text-xs leading-6 text-white/48">Request products, vote demand up, and place lock-ins.</p>
+                </Link>
+                <Link href="/pro" className="rounded-[20px] border border-white/10 bg-white/[0.04] p-4 text-white/82 transition hover:border-white/16 hover:bg-white/[0.06]">
+                  <Crown className="h-5 w-5 text-amber-200" />
+                  <p className="mt-4 text-sm font-semibold">Pro perks</p>
+                  <p className="mt-2 text-xs leading-6 text-white/48">Unlock 2x rewards and early access signals.</p>
+                </Link>
+              </div>
+            </div>
+          </div>
+
+          <div className="freshiby-luxe-panel p-6">
+            <div className="relative z-[1]">
+              <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-emerald-200/76">Requests</p>
-                  <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">Negotiations and approvals</h2>
+                  <p className="text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-emerald-200/76">
+                    Notification center
+                  </p>
+                  <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em] text-white">Recent alerts</h2>
                 </div>
-                <span className="freshiby-luxe-chip text-xs font-semibold text-white/58">{stats.totalRequests} total requests</span>
+                <div className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-white/58">
+                  {unreadCount} unread
+                </div>
               </div>
 
-              <div className="space-y-4">
-                {requests.length ? (
-                  requests.map((request) => {
-                    const counter = request.negotiation?.counterOfferPercent
-                    const showCounter = request.status === 'pending' && typeof counter === 'number' && Number.isFinite(counter)
-                    const accepted = Boolean(request.negotiation?.sellerAcceptedAt)
-
-                    return (
-                      <div key={request._id} className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 shadow-[0_20px_48px_-36px_rgba(0,0,0,0.72)]">
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <StatusPill status={request.status} />
-                              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-white/38">
-                                {request.storeName || 'Store'}
-                              </span>
-                            </div>
-                            <p className="mt-3 truncate text-lg font-bold tracking-[-0.03em] text-white">
-                              {request.productName || 'Product request'}
-                            </p>
-                            <p className="mt-2 text-sm text-white/50">
-                              {money(Number(request.productPrice || 0))} / {request.productUnit || 'unit'} - Qty {request.availableQuantity || 0} - {request.commissionOfferPercent || 0}% commission
-                            </p>
-                            {safeText(request.pickupLocation?.address) ? (
-                              <p className="mt-2 text-xs text-white/34">Pickup: {request.pickupLocation?.address}</p>
-                            ) : null}
-                          </div>
-
-                          {request.status === 'pending' ? (
-                            <button
-                              type="button"
-                              onClick={() => void actOnRequest(request._id, 'cancel')}
-                              className="rounded-full border border-red-300/18 bg-red-400/8 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-red-100 transition hover:bg-red-400/12"
-                            >
-                              Cancel
-                            </button>
-                          ) : null}
+              <div className="mt-5 space-y-3">
+                {notifications.length ? (
+                  notifications.map((notification) => {
+                    const content = (
+                      <div className="flex items-start justify-between gap-3 rounded-[20px] border border-white/10 bg-white/[0.04] px-4 py-4 transition hover:border-white/16 hover:bg-white/[0.06]">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-white">{safeText(notification.title) || 'Freshiby alert'}</p>
+                          <p className="mt-2 text-sm leading-6 text-white/52">
+                            {safeText(notification.message) || 'Open to review the latest platform update.'}
+                          </p>
                         </div>
-
-                        {showCounter ? (
-                          <div className="mt-4 rounded-[20px] border border-orange-300/16 bg-orange-400/8 px-4 py-4 text-sm text-orange-100">
-                            <p className="font-semibold">Counter offer: {counter}% commission</p>
-                            {request.negotiation?.counterMessage ? <p className="mt-2 text-orange-100/72">{request.negotiation.counterMessage}</p> : null}
-                            {!accepted ? (
-                              <button
-                                type="button"
-                                onClick={() => void actOnRequest(request._id, 'accept_counter')}
-                                className="mt-4 rounded-full bg-gradient-to-r from-emerald-500 to-green-400 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-white shadow-[0_18px_36px_-20px_rgba(34,197,94,0.55)]"
-                              >
-                                Accept counter offer
-                              </button>
-                            ) : (
-                              <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-300/16 bg-emerald-400/10 px-3 py-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Accepted
-                              </span>
-                            )}
-                          </div>
-                        ) : null}
+                        <div className="shrink-0 text-right">
+                          <p className="text-xs uppercase tracking-[0.18em] text-white/30">
+                            {notification.readAt ? 'Seen' : 'New'}
+                          </p>
+                          <p className="mt-2 text-xs text-white/38">{formatRelativeDate(notification.createdAt)}</p>
+                        </div>
                       </div>
+                    )
+
+                    return notification.href ? (
+                      <Link key={notification._id} href={notification.href}>
+                        {content}
+                      </Link>
+                    ) : (
+                      <div key={notification._id}>{content}</div>
                     )
                   })
                 ) : (
-                  <div className="rounded-[24px] border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-sm text-white/48">
-                    No seller requests yet. Your first product submission will appear here.
-                  </div>
-                )}
-              </div>
-            </div>
-          </section>
-
-          <section className="freshiby-luxe-panel p-6">
-            <div className="relative z-[1]">
-              <div className="mb-5 flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.24em] text-orange-200/76">
-                <Wallet className="h-4 w-4" />
-                Recent earnings
-              </div>
-              <div className="space-y-3">
-                {earnings.length ? (
-                  earnings.slice(0, 6).map((earning) => (
-                    <div key={earning._id} className="flex items-start justify-between gap-3 rounded-[20px] border border-white/10 bg-white/[0.04] px-4 py-4">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-white">{earning.grocery?.name || 'Product'}</p>
-                        <p className="mt-1 text-xs text-white/42">Status {safeText(earning.payoutStatus) || 'pending'}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm font-bold text-emerald-100">{money(typeof earning.sellerShare === 'number' ? earning.sellerShare : 0)}</p>
-                        <p className="mt-1 text-xs text-white/38">Gross {money(typeof earning.itemTotal === 'number' ? earning.itemTotal : 0)}</p>
-                      </div>
-                    </div>
-                  ))
-                ) : (
                   <div className="rounded-[22px] border border-white/10 bg-white/[0.04] px-5 py-12 text-center text-sm text-white/48">
-                    Earnings will appear here once approved products start selling.
+                    No notifications yet. Freshiby will surface rewards, demand, and subscription updates here.
                   </div>
                 )}
               </div>
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
       </main>
     </div>
   )

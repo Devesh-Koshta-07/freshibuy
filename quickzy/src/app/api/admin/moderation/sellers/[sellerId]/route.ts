@@ -5,6 +5,7 @@ import { auth } from '@/auth'
 import connectDB from '@/lib/db'
 import { isPlatformAdmin } from '@/lib/marketplace/permissions'
 import { createNotification } from '@/lib/marketplace/notifications'
+import { isAdminOrAbove } from '@/lib/rbac'
 import { safeTrim, ValidationError } from '@/lib/marketplace/validators'
 import User from '@/models/user.model'
 
@@ -14,7 +15,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ s
     const adminId = session?.user?.id
     const role = session?.user?.role
     if (!adminId) return NextResponse.json({ message: 'Unauthenticated' }, { status: 401 })
-    if (role !== 'admin') return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
+    if (!isAdminOrAbove(role)) return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     if (!isPlatformAdmin(session)) return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
 
     const { sellerId } = await context.params
@@ -76,7 +77,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ s
               ? 'Verified seller badge granted'
               : 'Verified seller badge removed',
       message: reason || 'Your seller account status changed.',
-      href: '/user/seller',
+      href: '/demand',
       data: { sellerId },
     })
 
@@ -88,4 +89,3 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ s
     return NextResponse.json({ message: `moderate seller error ${error}` }, { status: 500 })
   }
 }
-

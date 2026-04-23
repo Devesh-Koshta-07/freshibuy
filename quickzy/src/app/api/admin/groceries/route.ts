@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import connectDB from "@/lib/db";
+import { isAdminOrAbove } from "@/lib/rbac";
 import Grocery from "@/models/grocery.model";
 
 export async function GET() {
@@ -9,7 +10,7 @@ export async function GET() {
     await connectDB();
     const session = await auth();
 
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 

@@ -2,13 +2,19 @@
 
 import React, { useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
-import { Loader2, MapPin, Navigation, Save, Store as StoreIcon, Upload } from 'lucide-react'
+import { Clock, Globe, Loader2, Mail, MapPin, Navigation, Phone, Save, Store as StoreIcon, Upload } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 type PlainStoreProfile = {
   name: string
   logo?: string
+  banner?: string
   address?: string
+  about?: string
+  phone?: string
+  email?: string
+  businessHours?: string
+  website?: string
   latitude?: number
   longitude?: number
   radiusKm?: number
@@ -30,6 +36,11 @@ export default function StoreProfileClient({
 }) {
   const [name, setName] = useState(initialProfile.name ?? '')
   const [address, setAddress] = useState(initialProfile.address ?? '')
+  const [about, setAbout] = useState(initialProfile.about ?? '')
+  const [phone, setPhone] = useState(initialProfile.phone ?? '')
+  const [email, setEmail] = useState(initialProfile.email ?? '')
+  const [businessHours, setBusinessHours] = useState(initialProfile.businessHours ?? '')
+  const [website, setWebsite] = useState(initialProfile.website ?? '')
   const [latitude, setLatitude] = useState(
     typeof initialProfile.latitude === 'number' ? String(initialProfile.latitude) : '',
   )
@@ -38,12 +49,15 @@ export default function StoreProfileClient({
   )
   const [radiusKm, setRadiusKm] = useState(typeof initialProfile.radiusKm === 'number' ? String(initialProfile.radiusKm) : '10')
   const [logoUrl, setLogoUrl] = useState<string | undefined>(initialProfile.logo)
+  const [bannerUrl, setBannerUrl] = useState<string | undefined>(initialProfile.banner)
   const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [bannerFile, setBannerFile] = useState<File | null>(null)
 
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const bannerInputRef = useRef<HTMLInputElement>(null)
 
   const previewUrl = useMemo(() => {
     if (!logoFile) return null
@@ -87,6 +101,15 @@ export default function StoreProfileClient({
     }
     payload.name = normalizedName
     payload.address = address.trim()
+    payload.about = about.trim()
+    payload.phone = phone.trim()
+    payload.email = email.trim()
+    payload.businessHours = businessHours.trim()
+    payload.website = website.trim()
+
+    if (bannerUrl) {
+      payload.banner = bannerUrl
+    }
 
     const lat = asNumberOrNull(latitude)
     const lng = asNumberOrNull(longitude)
@@ -279,6 +302,63 @@ export default function StoreProfileClient({
                 Use my location
               </button>
             </div>
+
+            {/* About / Bio */}
+            <div className="sm:col-span-2">
+              <label className={labelClass}>About Your Store</label>
+              <textarea
+                value={about}
+                onChange={(e) => setAbout(e.target.value)}
+                placeholder="Tell customers about your store — what makes it special, what you sell, your story..."
+                rows={3}
+                maxLength={500}
+                className={`${fieldClass} resize-none`}
+              />
+              <p className="mt-1 text-right text-[10px] text-white/30">{about.length}/500</p>
+            </div>
+
+            {/* Contact Info */}
+            <div>
+              <label className={labelClass}><Phone className="inline h-3 w-3 mr-1" />Phone Number</label>
+              <input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+91 98765 43210"
+                type="tel"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}><Mail className="inline h-3 w-3 mr-1" />Email</label>
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="store@example.com"
+                type="email"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}><Clock className="inline h-3 w-3 mr-1" />Business Hours</label>
+              <input
+                value={businessHours}
+                onChange={(e) => setBusinessHours(e.target.value)}
+                placeholder="Mon-Sat: 9am - 9pm, Sun: 10am - 6pm"
+                className={fieldClass}
+              />
+            </div>
+
+            <div>
+              <label className={labelClass}><Globe className="inline h-3 w-3 mr-1" />Website / Social Link</label>
+              <input
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                placeholder="https://instagram.com/yourstore"
+                className={fieldClass}
+              />
+            </div>
           </div>
 
           <div className="mt-7 grid gap-6 sm:grid-cols-2">
@@ -332,6 +412,60 @@ export default function StoreProfileClient({
                     {uploading ? 'Uploading...' : 'Upload Logo'}
                   </button>
                 </div>
+              </div>
+            </div>
+
+            {/* Banner Upload */}
+            <div className="rounded-[1.65rem] border border-white/55 bg-white/60 p-5 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#6b8176] dark:text-white/45">Store Banner</p>
+              <p className="mt-2 text-sm leading-7 text-[#335044] dark:text-white/60">
+                Upload a wide banner image (16:9 ratio recommended).
+              </p>
+
+              {bannerUrl && (
+                <div className="mt-3 relative h-28 overflow-hidden rounded-2xl border border-white/20">
+                  <Image src={bannerUrl} alt="Banner" fill className="object-cover" />
+                </div>
+              )}
+
+              <div className="mt-3">
+                <input
+                  ref={bannerInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    setBannerFile(file)
+                    const formData = new FormData()
+                    formData.append('file', file)
+                    try {
+                      setUploading(true)
+                      const res = await fetch('/api/upload/image', { method: 'POST', body: formData })
+                      const data = await res.json()
+                      if (data.url) {
+                        setBannerUrl(data.url)
+                        toast.success('Banner uploaded!')
+                      } else throw new Error(data.error || 'Upload failed')
+                    } catch (error: any) { 
+                      toast.error(error.message || 'Banner upload failed') 
+                    } finally {
+                      setUploading(false)
+                      if (bannerInputRef.current) bannerInputRef.current.value = ''
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => bannerInputRef.current?.click()}
+                  disabled={uploading}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/55 bg-white/60 px-5 text-sm font-semibold text-[#0c2c1b] shadow-sm backdrop-blur transition hover:bg-emerald-100/60 dark:border-white/10 dark:bg-white/5 dark:text-white/80 dark:hover:bg-emerald-400/10"
+                >
+                  {uploading && bannerFile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                  {uploading && bannerFile ? 'Uploading...' : bannerUrl ? 'Change Banner' : 'Upload Banner'}
+                </button>
+
               </div>
             </div>
 

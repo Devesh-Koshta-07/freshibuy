@@ -8,12 +8,7 @@ import type { IUser } from '@/redux/userSlice'
 
 import TrackOrderClient from './TrackOrderClient'
 
-const normalizeRole = (role: unknown): IUser['role'] =>
-  role === 'admin' || role === 'user' || role === 'deliveryboy' || role === 'deliveryBoy'
-    ? role === 'deliveryBoy'
-      ? 'deliveryboy'
-      : role
-    : 'user'
+import { normalizeRole } from '@/lib/rbac'
 
 export default async function TrackOrderPage() {
   const session = await auth()

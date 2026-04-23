@@ -10,6 +10,7 @@ import {
   serializeDeliveryBoy,
 } from '@/lib/deliveryAssignments'
 import { emitOrderRealtime } from '@/lib/emitEventHandler'
+import { isAdminOrAbove } from '@/lib/rbac'
 import { getLiveUserPresence, resolveLiveOnlineFlag } from '@/lib/socketPresence'
 import DeliveryAssignment from '@/models/deliveryAssignment.model'
 import Order from '@/models/order.model'
@@ -44,7 +45,7 @@ async function getAdminOrder(orderId: string, storeId: string) {
 export async function GET(request: NextRequest) {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     }
 
@@ -112,7 +113,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     }
 

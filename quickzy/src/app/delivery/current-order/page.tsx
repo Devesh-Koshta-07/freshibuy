@@ -4,17 +4,11 @@ import { auth } from '@/auth'
 import GeoUpdater from '@/components/GeoUpdater'
 import Nav from '@/components/Nav'
 import connectDB from '@/lib/db'
+import { normalizeRole } from '@/lib/rbac'
 import User from '@/models/user.model'
 import type { IUser } from '@/redux/userSlice'
 
 import CurrentOrderClient from './CurrentOrderClient'
-
-const normalizeRole = (role: unknown): IUser['role'] =>
-  role === 'admin' || role === 'user' || role === 'deliveryboy' || role === 'deliveryBoy'
-    ? role === 'deliveryBoy'
-      ? 'deliveryboy'
-      : role
-    : 'user'
 
 export default async function DeliveryCurrentOrderPage() {
   const session = await auth()

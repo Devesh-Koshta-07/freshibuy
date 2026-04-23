@@ -28,6 +28,11 @@ from models.collab_filter import CollaborativeFilter
 from models.content_based import ContentBasedFilter
 from models.sequence_model import SequencePredictor
 from models.reranker import ReRanker
+from models.smart_matcher import SmartMatcher
+from models.pricing_engine import PricingEngine
+from models.fraud_detection import FraudDetector
+from models.combo_builder import ComboBuilder
+from models.aisle_generator import AisleGenerator
 from chatbot.prediction_engine import generate_prediction
 
 # ─── Global model instances ───
@@ -39,6 +44,11 @@ collab_model = CollaborativeFilter()
 content_model = ContentBasedFilter()
 sequence_model = SequencePredictor()
 reranker = ReRanker()
+smart_matcher = SmartMatcher()
+pricing_engine = PricingEngine()
+fraud_detector = FraudDetector()
+combo_builder = ComboBuilder()
+aisle_generator = AisleGenerator()
 
 ALL_MODELS = {
     "demand": demand_model,
@@ -47,6 +57,7 @@ ALL_MODELS = {
     "collab": collab_model,
     "content": content_model,
     "sequence": sequence_model,
+    "smart_matcher": smart_matcher,
 }
 
 
@@ -57,7 +68,7 @@ def _train_models():
         print("[ML] Starting model training...")
 
         # Try loading saved models first
-        for model in [demand_model, churn_model, sales_model, collab_model, content_model, sequence_model]:
+        for model in [demand_model, churn_model, sales_model, collab_model, content_model, sequence_model, smart_matcher, pricing_engine, fraud_detector, combo_builder]:
             try:
                 model.load()
             except Exception:
@@ -94,6 +105,26 @@ def _train_models():
             sales_model.train(db)
             sales_model.save()
 
+        if not smart_matcher.is_trained:
+            print("[ML] Training smart matcher...")
+            smart_matcher.train(db)
+            smart_matcher.save()
+
+        if not pricing_engine.is_trained:
+            print("[ML] Training pricing engine...")
+            pricing_engine.train(db)
+            pricing_engine.save()
+
+        if not fraud_detector.is_trained:
+            print("[ML] Training fraud detector...")
+            fraud_detector.train(db)
+            fraud_detector.save()
+
+        if not combo_builder.is_trained:
+            print("[ML] Training combo builder...")
+            combo_builder.train(db)
+            combo_builder.save()
+
         print("[ML] All models ready!")
 
     except Exception as e:
@@ -113,7 +144,7 @@ async def lifespan(app: FastAPI):
     else:
         print("[ML] Skipping background training on startup (TRAIN_ON_STARTUP is false)")
         # Load saved models sequentially instead
-        for model in [demand_model, churn_model, sales_model, collab_model, content_model, sequence_model]:
+        for model in [demand_model, churn_model, sales_model, collab_model, content_model, sequence_model, smart_matcher, pricing_engine, fraud_detector, combo_builder]:
             try:
                 model.load()
             except Exception:
@@ -129,6 +160,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+# Register B2B Demand Intelligence routes
+from api.b2b_routes import router as b2b_router
+app.include_router(b2b_router)
 
 # CORS — allow FRESHIBY frontend to call this service
 frontend_url = os.getenv("FRONTEND_URL", "*")
@@ -188,6 +223,10 @@ async def health_check():
             "demand_forecast": demand_model.is_trained,
             "churn_prediction": churn_model.is_trained,
             "sales_trend": sales_model.is_trained,
+            "pricing_engine": pricing_engine.is_trained,
+            "fraud_detector": fraud_detector.is_trained,
+            "combo_builder": combo_builder.is_trained,
+            "aisle_generator": aisle_generator.is_ready,
         },
         "llm": llm_status,
     }
@@ -341,6 +380,43 @@ async def admin_inventory_restock():
         return {"products": [], "error": str(e)}
 
 
+@app.get("/admin/smart-match")
+async def smart_match(
+    demand_text: str = "",
+    category: str = "",
+    city: str = "",
+    top_n: int = 10,
+):
+    """Match a demand signal to existing store inventory."""
+    if not smart_matcher.is_trained:
+        return {"matches": [], "note": "Smart matcher not yet trained."}
+    matches = smart_matcher.match_demand_to_products(demand_text, category, city, top_n)
+    return {"matches": matches, "query": demand_text}
+
+
+@app.get("/admin/store-ranking")
+async def store_ranking(
+    demand_text: str = "",
+    category: str = "",
+    city: str = "",
+):
+    """Rank stores by their ability to fulfill a demand signal."""
+    if not smart_matcher.is_trained:
+        return {"stores": [], "note": "Smart matcher not yet trained."}
+    stores = smart_matcher.score_stores_for_demand(demand_text, category, city)
+    return {"stores": stores, "query": demand_text}
+
+
+@app.get("/admin/bulk-match")
+async def bulk_match(limit: int = 20):
+    """Match top demand requests to existing inventory (for StockThisWidget)."""
+    if not smart_matcher.is_trained:
+        return {"matches": [], "note": "Smart matcher not yet trained."}
+    db = get_db()
+    results = smart_matcher.bulk_match(db, limit=limit)
+    return {"matches": results, "total": len(results)}
+
+
 @app.post("/retrain")
 async def retrain_models():
     """Trigger model retraining (for admin/scheduler use)."""
@@ -348,6 +424,129 @@ async def retrain_models():
     thread = threading.Thread(target=_train_models, daemon=True)
     thread.start()
     return {"status": "retraining_started"}
+
+
+# ──────────────────────────────────────────────
+# Pricing Engine Endpoints
+# ──────────────────────────────────────────────
+
+class PriceRequest(BaseModel):
+    product_id: str
+    base_price: float
+    stock: int = 0
+    demand_count: int = 0
+    category: str = ""
+
+class BatchPriceRequest(BaseModel):
+    products: list[PriceRequest]
+
+@app.post("/price")
+async def dynamic_price(req: PriceRequest):
+    """Get dynamic price multiplier for a single product."""
+    result = pricing_engine.predict(req.model_dump())
+    return result
+
+@app.post("/price/batch")
+async def dynamic_price_batch(req: BatchPriceRequest):
+    """Get dynamic price multipliers for multiple products."""
+    results = pricing_engine.batch_predict([p.model_dump() for p in req.products])
+    return {"prices": results, "count": len(results)}
+
+
+# ──────────────────────────────────────────────
+# Fraud Detection Endpoints
+# ──────────────────────────────────────────────
+
+class UpvoteFraudCheck(BaseModel):
+    user_id: str
+    request_id: str
+    account_age_days: int = 30
+    ip_address: str = ""
+    ip_upvote_count: int = 0
+    request_velocity: int = 0
+    user_upvote_count: int = 0
+    user_order_count: int = 0
+
+class RefundFraudCheck(BaseModel):
+    store_id: str
+    total_orders: int = 0
+    refunded_orders: int = 0
+    refund_amount_total: float = 0
+    gross_amount_total: float = 0
+
+class OrderFraudCheck(BaseModel):
+    user_id: str
+    order_amount: float = 0
+    account_age_days: int = 30
+    user_order_count: int = 0
+    address: str = ""
+
+@app.post("/fraud/check-upvote")
+async def check_upvote_fraud(req: UpvoteFraudCheck):
+    """Check if an upvote is legitimate."""
+    return fraud_detector.check_upvote(req.model_dump())
+
+@app.post("/fraud/check-refund")
+async def check_refund_fraud(req: RefundFraudCheck):
+    """Check if a store has suspicious refund patterns."""
+    return fraud_detector.check_refund(req.model_dump())
+
+@app.post("/fraud/check-order")
+async def check_order_fraud(req: OrderFraudCheck):
+    """Check an order for fraud signals."""
+    return fraud_detector.check_order(req.model_dump())
+
+
+# ──────────────────────────────────────────────
+# Combo Builder Endpoints
+# ──────────────────────────────────────────────
+
+@app.get("/combos")
+async def get_combos(product_id: str, max_items: int = 4):
+    """Get FBT combo suggestions for an anchor product."""
+    if not combo_builder.is_trained:
+        return {"anchor": None, "combo_items": [], "note": "Combo builder not trained"}
+    return combo_builder.get_combos(product_id, max_items=max_items)
+
+class CartSuggestRequest(BaseModel):
+    cart_product_ids: list[str]
+    limit: int = 5
+
+@app.post("/combos/cart-suggestions")
+async def get_cart_suggestions(req: CartSuggestRequest):
+    """Get 'Complete Your Cart' suggestions."""
+    if not combo_builder.is_trained:
+        return {"suggestions": [], "note": "Combo builder not trained"}
+    results = combo_builder.get_cart_suggestions(req.cart_product_ids, limit=req.limit)
+    return {"suggestions": results}
+
+
+# ──────────────────────────────────────────────
+# Aisle Generator Endpoints
+# ──────────────────────────────────────────────
+
+class AisleRequest(BaseModel):
+    user_id: str
+    page: str = "dashboard"  # dashboard, for_you, search, cart
+    cart_items: list[str] = []
+    city: str = ""
+    current_product_id: str | None = None
+
+@app.post("/generate-page-layout")
+async def generate_page_layout(req: AisleRequest):
+    """Generate a personalized page layout with dynamic aisles."""
+    db = get_db()
+    result = aisle_generator.generate_layout(
+        db,
+        user_id=req.user_id,
+        context={
+            "page": req.page,
+            "cart_items": req.cart_items,
+            "city": req.city,
+            "current_product_id": req.current_product_id,
+        },
+    )
+    return result
 
 
 if __name__ == "__main__":

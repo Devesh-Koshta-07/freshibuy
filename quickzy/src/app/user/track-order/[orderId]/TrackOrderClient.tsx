@@ -396,7 +396,7 @@ export default function TrackOrderClient({
   viewerId: string
   viewerName: string
   viewerImage?: string
-  viewerRole?: 'user' | 'deliveryboy' | 'admin'
+  viewerRole?: 'user' | 'deliveryboy' | 'admin' | 'moderator' | 'superadmin'
 }) {
   const params = useParams() as { orderId?: string | string[] }
   const orderIdParam = params?.orderId

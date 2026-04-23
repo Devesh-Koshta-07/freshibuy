@@ -275,13 +275,14 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
   const [otpInput, setOtpInput] = useState('')
   const [otpError, setOtpError] = useState('')
   const [otpSuccess, setOtpSuccess] = useState(false)
+  const [otpSubmitting, setOtpSubmitting] = useState(false)
   
   // Redirect to dashboard when OTP verification is successful
   useEffect(() => {
     if (otpSuccess) {
       const timer = setTimeout(() => {
         router.push('/dashboard')
-      }, 3500)
+      }, 5600)
       
       return () => clearTimeout(timer)
     }
@@ -485,53 +486,52 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
      if (!orderId) return
      
      try {
-       setLoading(true)
+       setOtpSubmitting(true)
        const res = await fetch('/api/delivery/otp/send', {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({ orderId })
-       })
-       
-       if (!res.ok) {
-         throw new Error('Failed to send OTP')
-       }
-       
-       setOtpSent(true)
-       setOtpError('')
-     } catch (error: unknown) {
-       setOtpError(error instanceof Error ? error.message : 'Failed to send OTP')
-     } finally {
-       setLoading(false)
-     }
-   }
+        })
+       const payload = (await res.json().catch(() => null)) as { message?: string } | null
+        
+        if (!res.ok) {
+         throw new Error(payload?.message?.trim() || 'Failed to send OTP')
+        }
+        
+        setOtpSent(true)
+        setOtpError('')
+      } catch (error: unknown) {
+        setOtpError(error instanceof Error ? error.message : 'Failed to send OTP')
+      } finally {
+        setOtpSubmitting(false)
+      }
+    }
    
    const handleVerifyOtp = async () => {
      if (!orderId || otpInput.length !== 4) return
      
      try {
-       setLoading(true)
+       setOtpSubmitting(true)
        const res = await fetch('/api/delivery/otp/verify', {
          method: 'POST',
          headers: { 'Content-Type': 'application/json' },
          body: JSON.stringify({ orderId, otp: otpInput })
-       })
-       
-       if (!res.ok) {
-         throw new Error('Invalid OTP')
-       }
-       
-       setOtpVerified(true)
-       setOtpSuccess(true)
-       setOtpError('')
-       
-       // Refresh assignment to show completed status
-       void fetchCurrentAssignment()
-     } catch (error: unknown) {
-       setOtpError(error instanceof Error ? error.message : 'Invalid OTP')
-     } finally {
-       setLoading(false)
-     }
-   }
+        })
+       const payload = (await res.json().catch(() => null)) as { message?: string } | null
+        
+        if (!res.ok) {
+         throw new Error(payload?.message?.trim() || 'Invalid OTP')
+        }
+        
+        setOtpVerified(true)
+        setOtpSuccess(true)
+        setOtpError('')
+      } catch (error: unknown) {
+        setOtpError(error instanceof Error ? error.message : 'Invalid OTP')
+      } finally {
+        setOtpSubmitting(false)
+      }
+    }
    
    const primaryStop = routePlan?.stops[0] ?? null
    const customerLocation = primaryStop?.destination
@@ -770,17 +770,17 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
                          animate={{ opacity: 1, y: 0 }}
                          transition={{ delay: 0.55, duration: 0.5 }}
                          className="mt-8 text-3xl font-extrabold tracking-[-0.04em] text-white"
-                       >
-                         Delivery Successful! 🎉
-                       </motion.h2>
+                        >
+                          Delivery Successful!
+                        </motion.h2>
                        <motion.p
                          initial={{ opacity: 0, y: 10 }}
                          animate={{ opacity: 1, y: 0 }}
                          transition={{ delay: 0.7, duration: 0.5 }}
                          className="mt-3 text-sm leading-7 text-white/60"
-                       >
-                         Order has been marked as delivered. Redirecting to your dashboard...
-                       </motion.p>
+                        >
+                          Order marked as delivered. Redirecting to your dashboard in a moment...
+                        </motion.p>
 
                        {/* Loading bar */}
                        <motion.div
@@ -789,7 +789,7 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
                          <motion.div
                            initial={{ width: '0%' }}
                            animate={{ width: '100%' }}
-                           transition={{ duration: 3.2, ease: 'linear', delay: 0.5 }}
+                            transition={{ duration: 5.2, ease: 'linear', delay: 0.5 }}
                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-lime-400"
                          />
                        </motion.div>
@@ -832,13 +832,13 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
                              <button
                                type="button"
                                onClick={handleSendOtp}
-                               disabled={loading || !orderId}
+                                disabled={otpSubmitting || !orderId}
                                className="inline-flex w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-500 px-6 py-4 text-base font-bold text-white shadow-[0_22px_55px_-26px_rgba(16,185,129,0.75)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_30px_70px_-28px_rgba(16,185,129,0.85)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                              >
-                               {loading ? (
-                                 <RefreshCcw className="h-5 w-5 animate-spin" />
-                               ) : (
-                                 <CheckCircle2 className="h-5 w-5" />
+                                {otpSubmitting ? (
+                                  <RefreshCcw className="h-5 w-5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-5 w-5" />
                                )}
                                Mark as Delivered
                              </button>
@@ -872,13 +872,13 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
                                <button
                                  type="button"
                                  onClick={handleVerifyOtp}
-                                 disabled={loading || otpInput.length !== 4}
+                                  disabled={otpSubmitting || otpInput.length !== 4}
                                  className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-500 px-6 py-3.5 text-sm font-bold text-white shadow-[0_18px_44px_-22px_rgba(16,185,129,0.7)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_26px_60px_-28px_rgba(16,185,129,0.8)] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                                >
-                                 {loading ? (
-                                   <RefreshCcw className="h-4 w-4 animate-spin" />
-                                 ) : (
-                                   <CheckCircle2 className="h-4 w-4" />
+                                  {otpSubmitting ? (
+                                    <RefreshCcw className="h-4 w-4 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="h-4 w-4" />
                                  )}
                                  Verify &amp; Complete
                                </button>

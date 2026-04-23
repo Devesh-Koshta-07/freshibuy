@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
 import { auth } from '@/auth'
 import { syncCodSettlements } from '@/lib/codSettlements'
 import connectDB from '@/lib/db'
+import { isAdminOrAbove } from '@/lib/rbac'
 import CodSettlement from '@/models/codSettlement.model'
 import Order from '@/models/order.model'
 
@@ -15,12 +17,19 @@ import Order from '@/models/order.model'
 export async function GET() {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const storeId = session?.user?.id
+    if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) {
+      return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
 
     await connectDB()
     await syncCodSettlements()
+
+    const storeObjectId = new mongoose.Types.ObjectId(storeId)
 
     const now = new Date()
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -33,13 +42,25 @@ export async function GET() {
 
     // Helper to aggregate earnings for a period
     const aggregateEarnings = async (startDate?: Date, endDate?: Date) => {
-      const match: Record<string, unknown> = { status: 'delivered' }
-      if (startDate) {
-        match.createdAt = { $gte: startDate, ...(endDate ? { $lt: endDate } : {}) }
-      }
+      const dateMatch = startDate
+        ? {
+            effectiveDeliveredAt: {
+              $gte: startDate,
+              ...(endDate ? { $lt: endDate } : {}),
+            },
+          }
+        : null
 
       const pipeline = [
-        { $match: match },
+        { $match: { status: 'delivered', store: storeObjectId } },
+        {
+          $addFields: {
+            effectiveDeliveredAt: {
+              $ifNull: ['$deliveryAt', { $ifNull: ['$updatedAt', '$createdAt'] }],
+            },
+          },
+        },
+        ...(dateMatch ? [{ $match: dateMatch }] : []),
         {
           $group: {
             _id: null,
@@ -87,13 +108,21 @@ export async function GET() {
       {
         $match: {
           status: 'delivered',
-          createdAt: { $gte: startOf30Days },
+          store: storeObjectId,
         },
       },
       {
+        $addFields: {
+          effectiveDeliveredAt: {
+            $ifNull: ['$deliveryAt', { $ifNull: ['$updatedAt', '$createdAt'] }],
+          },
+        },
+      },
+      { $match: { effectiveDeliveredAt: { $gte: startOf30Days } } },
+      {
         $group: {
           _id: {
-            $dateToString: { format: '%Y-%m-%d', date: '$createdAt' },
+            $dateToString: { format: '%Y-%m-%d', date: '$effectiveDeliveredAt' },
           },
           revenue: { $sum: '$totalAmount' },
           orders: { $sum: 1 },
@@ -109,6 +138,7 @@ export async function GET() {
       {
         $match: {
           status: 'pending',
+          store: storeObjectId,
         },
       },
       {

@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import connectDB from "@/lib/db";
 import { findBroadcastDeliveryBoys, getStoreDeliveryZone, serializeDeliveryBoy } from "@/lib/deliveryAssignments";
 import { emitOrderRealtime } from "@/lib/emitEventHandler";
+import { isAdminOrAbove } from "@/lib/rbac";
 import DeliveryAssignment from "@/models/deliveryAssignment.model";
 import Order from "@/models/order.model";
 
@@ -28,7 +29,7 @@ export async function POST(
 ) {
   try {
     const session = await auth();
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 

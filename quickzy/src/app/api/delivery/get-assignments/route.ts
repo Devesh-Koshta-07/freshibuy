@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import connectDB from "@/lib/db";
 import { MAX_ACTIVE_DELIVERY_ASSIGNMENTS } from "@/lib/deliveryAssignments";
+import { normalizeRole } from "@/lib/rbac";
 import DeliveryAssignment from "@/models/deliveryAssignment.model";
 import { NextResponse } from "next/server";
 
@@ -13,7 +14,7 @@ export async function GET() {
             {message:"Unauthenticated"},{status:401}
         )
        }
-       if (session.user.role !== "deliveryboy" && session.user.role !== "deliveryBoy") {
+       if (normalizeRole(session.user.role) !== "deliveryboy") {
         return NextResponse.json(
             {message:"Forbidden"},{status:403}
         )
@@ -43,7 +44,7 @@ export async function GET() {
        )
     } catch (error){
         return NextResponse.json(
-            {message:`get assignments error ${error}`},{status:200}
+            {message:`get assignments error ${error}`},{status:500}
         )
 
     }

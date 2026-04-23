@@ -1,4 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import type { Role } from "@/lib/rbac";
 
 export interface IUser {
   _id?: string;
@@ -6,8 +7,9 @@ export interface IUser {
   email: string;
   password?: string;
   mobile?: string;
-  role: "user" | "deliveryboy" | "admin";
+  role: Role;
   image?: string;
+  deliveryPayoutPreference?: "daily" | "weekly" | "monthly";
 }
 
 interface IUserSlice {

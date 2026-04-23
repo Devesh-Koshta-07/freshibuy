@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import connectDB from '@/lib/db'
 import { isPlatformAdmin } from '@/lib/marketplace/permissions'
+import { isAdminOrAbove } from '@/lib/rbac'
 import Grocery from '@/models/grocery.model'
 import Order from '@/models/order.model'
 import SellerRequest from '@/models/sellerRequest.model'
@@ -18,7 +19,7 @@ export async function GET() {
     const role = session?.user?.role
 
     if (!storeId) return NextResponse.json({ message: 'Unauthenticated' }, { status: 401 })
-    if (role !== 'admin') return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
+    if (!isAdminOrAbove(role)) return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
 
     await connectDB()
 

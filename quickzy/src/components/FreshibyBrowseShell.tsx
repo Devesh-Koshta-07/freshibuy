@@ -15,7 +15,10 @@ import { useRouter } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
 import { LayoutGrid } from 'lucide-react'
 
+import ComboStrip from './ComboStrip'
 import DeferredSection from './DeferredSection'
+import DemandLeaderboard from './DemandLeaderboard'
+import DynamicAisles from './DynamicAisles'
 import HeroSection from './HeroSection'
 import ProgressiveProductGrid from './ProgressiveProductGrid'
 import Shelf from './Shelf'
@@ -287,15 +290,26 @@ export default function FreshibyBrowseShell({
   }
 
   return (
-    <main className="min-h-screen bg-[#f4f6f1] dark:bg-[#0b1110]">
+    <main className="freshiby-luxe-page">
       <section className="w-full pb-20 pt-6 sm:pt-8">
         <HeroSection />
 
+        <div className="mt-6 px-2 sm:px-4 lg:px-4 xl:px-5">
+          <DemandLeaderboard />
+        </div>
+
+        {/* AI Dynamic Aisles — personalized per user */}
+        <div className="mt-5 px-2 sm:px-4 lg:px-4 xl:px-5">
+          <DeferredSection minHeight={280}>
+            <DynamicAisles page="dashboard" />
+          </DeferredSection>
+        </div>
+
         <div className="mt-5 px-2 sm:px-4 lg:flex lg:items-start lg:gap-4 lg:px-4 xl:px-5">
           <aside className="z-20 lg:sticky lg:top-24 lg:h-[calc(100svh-6rem)] lg:w-[104px] lg:min-w-[104px] lg:shrink-0">
-            <div className="overflow-hidden rounded-[1.85rem] border border-[#dbe5dc] bg-[linear-gradient(180deg,rgba(255,255,255,0.9)_0%,rgba(246,249,247,0.96)_100%)] shadow-[0_26px_70px_-44px_rgba(7,26,19,0.18)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(12,18,16,0.82)_0%,rgba(9,15,13,0.92)_100%)] lg:flex lg:h-full lg:w-full lg:flex-col">
-              <div className="border-b border-[#e4ebe4] px-4 py-4 dark:border-white/8">
-                <p className="text-center text-[10px] font-semibold uppercase tracking-[0.28em] text-[#587264] dark:text-white/[0.52]">
+            <div className="overflow-hidden rounded-[1.85rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.98)_0%,rgba(15,26,15,0.98)_100%)] shadow-[0_26px_70px_-44px_rgba(0,0,0,0.34)] lg:flex lg:h-full lg:w-full lg:flex-col">
+              <div className="border-b border-[var(--freshiby-border)] px-4 py-4">
+                <p className="text-center text-[10px] font-semibold uppercase tracking-[0.28em] text-[#FBBF24]">
                   Aisles
                 </p>
               </div>
@@ -325,21 +339,21 @@ export default function FreshibyBrowseShell({
                       onClick={() => handleCategorySelect(category.slug)}
                       className={`relative flex w-[84px] shrink-0 flex-col items-center gap-2 rounded-[1.2rem] border px-2 py-3 text-center transition-all duration-200 lg:w-full ${
                         isActive
-                          ? 'border-[#cfe0d2] bg-white shadow-[0_18px_32px_-24px_rgba(8,28,20,0.18)] dark:border-white/12 dark:bg-white/[0.08]'
-                          : 'border-transparent bg-transparent hover:border-[#dde5db] hover:bg-white/[0.72] dark:hover:border-white/8 dark:hover:bg-white/5'
+                          ? 'border-[#4ADE80]/26 bg-[linear-gradient(180deg,rgba(36,51,36,0.96)_0%,rgba(22,34,22,0.98)_100%)] shadow-[0_18px_32px_-24px_rgba(0,0,0,0.28)]'
+                          : 'border-transparent bg-transparent hover:border-white/10 hover:bg-white/[0.05]'
                       }`}
                     >
                       {isActive ? (
-                        <span className="absolute inset-x-4 bottom-0 h-[3px] rounded-t-full bg-[#6ea83b] lg:inset-x-auto lg:bottom-3 lg:left-0 lg:top-3 lg:h-auto lg:w-[3px] lg:rounded-r-full lg:rounded-l-none" />
+                        <span className="absolute inset-x-4 bottom-0 h-[3px] rounded-t-full bg-[#22C55E] lg:inset-x-auto lg:bottom-3 lg:left-0 lg:top-3 lg:h-auto lg:w-[3px] lg:rounded-r-full lg:rounded-l-none" />
                       ) : null}
 
-                      <div className="grid h-11 w-11 place-items-center overflow-hidden rounded-[0.95rem] border border-[#e8eeea] bg-white shadow-[0_14px_24px_-20px_rgba(15,23,20,0.3)] dark:border-white/8 dark:bg-[#121816]">
+                      <div className="grid h-11 w-11 place-items-center overflow-hidden rounded-[0.95rem] border border-white/10 bg-[rgba(255,255,255,0.06)] shadow-[0_14px_24px_-20px_rgba(0,0,0,0.3)]">
                         <div className={`grid h-full w-full place-items-center ${category.accentBg}`}>
                           <Icon className={`h-4 w-4 ${category.accent}`} />
                         </div>
                       </div>
 
-                      <span className="max-w-[68px] overflow-hidden text-[0.68rem] font-semibold leading-[1.08] tracking-[-0.02em] text-[#1b2d23] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] dark:text-white">
+                      <span className="max-w-[68px] overflow-hidden text-[0.68rem] font-semibold leading-[1.08] tracking-[-0.02em] text-white [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
                         {category.railLabel}
                       </span>
                     </motion.button>
@@ -352,7 +366,7 @@ export default function FreshibyBrowseShell({
           <div className="min-w-0 space-y-6 lg:flex-1">
             <section
               id="freshiby-dashboard-workspace"
-              className="overflow-hidden rounded-[2.3rem] border border-[#dbe5dc] bg-[linear-gradient(180deg,rgba(255,255,255,0.92)_0%,rgba(248,250,247,0.98)_100%)] shadow-[0_34px_90px_-54px_rgba(8,28,20,0.24)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(13,20,18,0.96)_0%,rgba(9,15,13,0.98)_100%)]"
+              className="overflow-hidden rounded-[2.3rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] shadow-[0_34px_90px_-54px_rgba(0,0,0,0.38)]"
             >
               <div className="min-w-0 p-3 sm:p-4 lg:p-5 xl:p-6">
                 <AnimatePresence mode="wait" initial={false}>
@@ -368,9 +382,9 @@ export default function FreshibyBrowseShell({
                       <>
                         <div id="explore-categories" className="scroll-mt-32" />
 
-                        <section className="rounded-[1.95rem] border border-[#dbe5dc] bg-[linear-gradient(180deg,rgba(255,255,255,0.94)_0%,rgba(248,250,247,0.98)_100%)] p-3 shadow-[0_24px_60px_-44px_rgba(8,28,20,0.18)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(16,24,21,0.94)_0%,rgba(10,16,14,0.98)_100%)] sm:p-4 lg:p-5">
+                        <section className="rounded-[1.95rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(36,51,36,0.94)_0%,rgba(15,26,15,0.98)_100%)] p-3 shadow-[0_24px_60px_-44px_rgba(0,0,0,0.24)] sm:p-4 lg:p-5">
                           <div className="flex flex-col gap-5">
-                            <div className="min-w-0 rounded-[1.55rem] border border-[#dfe7e0] bg-white/[0.72] px-3 sm:px-4 dark:border-white/8 dark:bg-black/10">
+                            <div className="min-w-0 rounded-[1.55rem] border border-white/10 bg-white/[0.04] px-3 sm:px-4">
                               <DynamicRecommendationCarousel
                                 title="Recommended for you"
                                 context="homepage"
@@ -380,7 +394,7 @@ export default function FreshibyBrowseShell({
                               />
                             </div>
 
-                            <div className="min-w-0 rounded-[1.55rem] border border-[#dfe7e0] bg-white/[0.72] px-3 sm:px-4 dark:border-white/8 dark:bg-black/10">
+                            <div className="min-w-0 rounded-[1.55rem] border border-white/10 bg-white/[0.04] px-3 sm:px-4">
                               <DynamicRecommendationCarousel
                                 title="AI value picks"
                                 context="homepage"
@@ -390,7 +404,7 @@ export default function FreshibyBrowseShell({
                               />
                             </div>
 
-                            <div className="min-w-0 rounded-[1.55rem] border border-[#dfe7e0] bg-white/[0.72] px-3 sm:px-4 dark:border-white/8 dark:bg-black/10">
+                            <div className="min-w-0 rounded-[1.55rem] border border-white/10 bg-white/[0.04] px-3 sm:px-4">
                               <DynamicRecommendationCarousel
                                 title="AI basket add-ons"
                                 context="homepage"
@@ -401,6 +415,10 @@ export default function FreshibyBrowseShell({
                             </div>
                           </div>
                         </section>
+
+                        <DeferredSection minHeight={260}>
+                          <ComboStrip />
+                        </DeferredSection>
 
                         <Shelf
                           id="all-best-sellers"
@@ -506,17 +524,17 @@ function AllInventorySection({
   return (
     <section
       id="all-groceries"
-      className="rounded-[2rem] border border-[#dbe5dc] bg-[linear-gradient(180deg,rgba(255,255,255,0.96)_0%,rgba(248,250,247,0.98)_100%)] p-5 shadow-[0_24px_60px_-44px_rgba(8,28,20,0.16)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(14,22,19,0.94)_0%,rgba(10,16,14,0.98)_100%)] sm:p-6"
+      className="rounded-[2rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(36,51,36,0.96)_0%,rgba(15,26,15,0.98)_100%)] p-5 shadow-[0_24px_60px_-44px_rgba(0,0,0,0.24)] sm:p-6"
     >
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#66816f] dark:text-white/50">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#FBBF24]">
             Full catalog
           </p>
-          <h2 className="mt-2 text-[1.8rem] font-semibold tracking-[-0.045em] text-[#10251b] dark:text-white sm:text-[2.2rem]">
+          <h2 className="mt-2 text-[1.8rem] font-semibold tracking-[-0.045em] text-white sm:text-[2.2rem]">
             All available groceries across every store and category
           </h2>
-          <p className="mt-3 text-sm leading-7 text-[#62796b] dark:text-white/[0.56] sm:text-base">
+          <p className="mt-3 text-sm leading-7 text-[var(--freshiby-text-muted)] sm:text-base">
             This is the full Freshiby storefront view: mixed categories, multiple stores, and every live product in one
             place.
           </p>
@@ -539,7 +557,7 @@ function AllInventorySection({
 
 function InventoryBadge({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-full border border-[#dbe6dc] bg-white px-4 py-2 text-sm font-semibold text-[#224032] shadow-[0_14px_28px_-22px_rgba(8,28,20,0.14)] dark:border-white/10 dark:bg-white/[0.04] dark:text-white">
+    <div className="rounded-full border border-white/10 bg-white/6 px-4 py-2 text-sm font-semibold text-white shadow-[0_14px_28px_-22px_rgba(0,0,0,0.18)]">
       {value} {label}
     </div>
   )
@@ -556,20 +574,20 @@ function CategorySection({ category }: { category?: CategoryEntry }) {
   return (
     <section
       id={`freshiby-category-${category.slug}`}
-      className="rounded-[2rem] border border-[#dbe5dc] bg-[linear-gradient(180deg,rgba(255,255,255,0.96)_0%,rgba(248,250,247,0.98)_100%)] p-5 shadow-[0_24px_60px_-44px_rgba(8,28,20,0.16)] dark:border-white/10 dark:bg-[linear-gradient(180deg,rgba(14,22,19,0.94)_0%,rgba(10,16,14,0.98)_100%)] sm:p-6"
+      className="rounded-[2rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(36,51,36,0.96)_0%,rgba(15,26,15,0.98)_100%)] p-5 shadow-[0_24px_60px_-44px_rgba(0,0,0,0.24)] sm:p-6"
     >
       <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
         <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#dfe7dc] bg-[#f3f7f1] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#5f7a68] dark:border-white/10 dark:bg-white/[0.06] dark:text-white/70">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[rgba(245,114,10,0.16)] bg-[rgba(245,114,10,0.08)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#FBBF24]">
             <CategoryIcon className={`h-3.5 w-3.5 ${category.accent}`} />
             {category.railLabel}
           </div>
 
-          <h3 className="mt-4 text-[1.85rem] font-semibold leading-[0.98] tracking-[-0.045em] text-[#10251b] dark:text-white sm:text-[2.35rem]">
+          <h3 className="mt-4 text-[1.85rem] font-semibold leading-[0.98] tracking-[-0.045em] text-white sm:text-[2.35rem]">
             {category.title}
           </h3>
 
-          <p className="mt-3 max-w-2xl text-sm leading-7 text-[#62796b] dark:text-white/[0.58] sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-7 text-[var(--freshiby-text-muted)] sm:text-base">
             {category.subtitle}
           </p>
         </div>
@@ -586,7 +604,7 @@ function CategorySection({ category }: { category?: CategoryEntry }) {
           <ProgressiveProductGrid items={category.items} initialCount={12} incrementCount={8} />
         </div>
       ) : (
-        <div className="mt-6 rounded-[1.5rem] border border-dashed border-[#d9e1d8] bg-[#f8faf7] p-5 text-sm text-[#607268] dark:border-white/10 dark:bg-white/[0.03] dark:text-white/60">
+        <div className="mt-6 rounded-[1.5rem] border border-dashed border-[var(--freshiby-border-bright)] bg-white/[0.03] p-5 text-sm text-[var(--freshiby-text-muted)]">
           No products available in this aisle yet.
         </div>
       )}
@@ -596,9 +614,9 @@ function CategorySection({ category }: { category?: CategoryEntry }) {
 
 function SectionMetric({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-[1.2rem] border border-[#e3ebe5] bg-white/[0.88] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:border-white/8 dark:bg-white/[0.03]">
-      <p className="text-[1.25rem] font-semibold tracking-[-0.04em] text-[#10251b] dark:text-white">{value}</p>
-      <p className="mt-1 text-xs font-medium uppercase tracking-[0.18em] text-[#6f8578] dark:text-white/[0.48]">
+    <div className="rounded-[1.2rem] border border-white/10 bg-white/[0.04] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <p className="text-[1.25rem] font-semibold tracking-[-0.04em] text-white">{value}</p>
+      <p className="mt-1 text-xs font-medium uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)]">
         {label}
       </p>
     </div>

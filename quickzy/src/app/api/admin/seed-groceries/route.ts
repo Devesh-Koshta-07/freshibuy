@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { auth } from "@/auth";
 import connectDB from "@/lib/db";
+import { isAdminOrAbove } from "@/lib/rbac";
 import Grocery from "@/models/grocery.model";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -115,7 +116,7 @@ export async function POST(request: NextRequest) {
     await connectDB();
     const session = await auth();
 
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 

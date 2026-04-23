@@ -1,4 +1,4 @@
-library dio_web_adapter;
+library;
 
 export 'src/adapter_impl.dart' show createAdapter, BrowserHttpClientAdapter;
 

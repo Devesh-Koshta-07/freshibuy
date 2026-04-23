@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 
 interface ICodSettlement {
   _id?: mongoose.Types.ObjectId
+  store: mongoose.Types.ObjectId
   deliveryBoy: mongoose.Types.ObjectId
   order: mongoose.Types.ObjectId
   amount: number
@@ -15,6 +16,12 @@ interface ICodSettlement {
 
 const codSettlementSchema = new mongoose.Schema<ICodSettlement>(
   {
+    store: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
     deliveryBoy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -58,6 +65,7 @@ const codSettlementSchema = new mongoose.Schema<ICodSettlement>(
 codSettlementSchema.index({ order: 1 }, { unique: true })
 // Fast lookup: pending settlements grouped by delivery boy
 codSettlementSchema.index({ deliveryBoy: 1, status: 1, createdAt: -1 })
+codSettlementSchema.index({ store: 1, status: 1, deliveryBoy: 1, createdAt: -1 })
 
 const CodSettlement =
   mongoose.models.CodSettlement ||

@@ -53,43 +53,43 @@ const FEATURE_META: Record<
     icon: Truck,
     label: 'Fast Delivery',
     sub: 'Quick doorstep arrival',
-    color: 'text-emerald-500',
-    bg: 'bg-emerald-50',
+    color: 'text-[#4ADE80]',
+    bg: 'bg-[#1E3A2A]',
   },
   'Quality checked': {
     icon: Shield,
     label: 'Quality Checked',
     sub: 'Fresh and carefully inspected',
-    color: 'text-blue-500',
-    bg: 'bg-blue-50',
+    color: 'text-[#60A5FA]',
+    bg: 'bg-[#1C2B1C]',
   },
   'Store fulfilled': {
     icon: Package,
     label: 'Store Fulfilled',
     sub: 'Handled directly by the store',
-    color: 'text-orange-500',
-    bg: 'bg-orange-50',
+    color: 'text-[#FBBF24]',
+    bg: 'bg-[#2A3D2A]',
   },
   'Cold chain kept': {
     icon: Snowflake,
     label: 'Cold Chain Kept',
     sub: 'Temperature-sensitive handling',
-    color: 'text-cyan-500',
-    bg: 'bg-cyan-50',
+    color: 'text-[#60A5FA]',
+    bg: 'bg-[#1C2B1C]',
   },
   'Sealed pack': {
     icon: BadgeCheck,
     label: 'Sealed Pack',
     sub: 'Packed and tamper-aware',
-    color: 'text-violet-500',
-    bg: 'bg-violet-50',
+    color: 'text-[#F5720A]',
+    bg: 'bg-[#2A3D2A]',
   },
   'Popular pick': {
     icon: Sparkles,
     label: 'Popular Pick',
     sub: 'Frequently chosen by shoppers',
-    color: 'text-amber-500',
-    bg: 'bg-amber-50',
+    color: 'text-[#FBBF24]',
+    bg: 'bg-[#2A3D2A]',
   },
 }
 
@@ -166,7 +166,7 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
   }, [cartItem?.quantity, dispatch, product._id, product.stock])
 
   return (
-    <div className="min-h-screen bg-[#f4f7f5] pt-24 dark:bg-[#0a0f0d]">
+    <div className="freshiby-luxe-page pt-24">
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
           <div className="space-y-4">
@@ -175,10 +175,10 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.24 }}
-              className="relative aspect-square overflow-hidden rounded-3xl border border-[#dce6dc] bg-white shadow-lg dark:border-[#1a2620] dark:bg-[#0d1412]"
+              className="relative aspect-square overflow-hidden rounded-3xl border border-white/12 bg-[linear-gradient(180deg,rgba(36,51,36,0.96)_0%,rgba(15,26,15,0.98)_100%)] shadow-[0_24px_48px_rgba(0,0,0,0.28)]"
             >
               {discountActive ? (
-                <span className="absolute left-4 top-4 z-10 rounded-full bg-[#ff7a00] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg">
+                <span className="absolute left-4 top-4 z-10 rounded-full bg-[#F5720A] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-white shadow-lg">
                   {Math.round(discountPercent)}% OFF
                 </span>
               ) : null}
@@ -202,8 +202,8 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
                     onClick={() => setSelectedImage(index)}
                     className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl border-2 transition-all ${
                       index === selectedImage
-                        ? 'border-[#16a34a] shadow-[0_0_0_2px_rgba(22,163,74,0.3)]'
-                        : 'border-[#dce6dc] hover:border-[#16a34a]/50 dark:border-[#1a2620]'
+                        ? 'border-[#22C55E] shadow-[0_0_0_2px_rgba(34,197,94,0.3)]'
+                        : 'border-white/12 hover:border-[#22C55E]/50'
                     }`}
                   >
                     <Image
@@ -222,20 +222,20 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
           </div>
 
           <div className="flex flex-col gap-6">
-            <span className="inline-flex w-fit rounded-full bg-[radial-gradient(circle_at_20%_30%,rgba(255,255,255,0.55),transparent_60%),linear-gradient(90deg,#0f7a2e,#22c55e_55%,#84cc16)] px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_14px_24px_-18px_rgba(22,163,74,0.9)]">
+            <span className="inline-flex w-fit rounded-full bg-[radial-gradient(circle_at_20%_30%,rgba(255,255,255,0.12),transparent_60%),linear-gradient(90deg,#166534,#22C55E_55%,#16A34A)] px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white shadow-[0_14px_24px_-18px_rgba(34,197,94,0.46)]">
               {product.category}
             </span>
 
-            <h1 className="text-3xl font-bold tracking-tight text-[#10251b] dark:text-[#eef7f1] sm:text-4xl">
+            <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
               {product.name}
             </h1>
 
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-100 bg-amber-50/85 px-3 py-1.5 text-sm font-semibold text-amber-700 dark:border-amber-300/10 dark:bg-amber-500/10 dark:text-amber-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#FBBF24]/16 bg-[#FBBF24]/10 px-3 py-1.5 text-sm font-semibold text-[#FBBF24]">
                 <Star className="h-4 w-4 fill-current" />
                 {product.reviewCount > 0 ? product.rating.toFixed(1) : 'New'}
               </div>
-              <span className="text-sm text-[#6a7d73] dark:text-[#8aa195]">
+              <span className="text-sm text-[var(--freshiby-text-muted)]">
                 {product.reviewCount > 0
                   ? `${product.reviewCount} review${product.reviewCount === 1 ? '' : 's'}`
                   : 'No reviews yet'}
@@ -243,17 +243,17 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
             </div>
 
             <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-bold tabular-nums text-[#1f8a4d] dark:text-emerald-300">
+              <span className="text-3xl font-bold tabular-nums text-[#4ADE80]">
                 {'\u20B9'}
                 {formatIndianPrice(displayPrice)}
               </span>
-              <span className="text-lg text-[#6a7d73] dark:text-[#8aa195]">per {product.unit}</span>
+              <span className="text-lg text-[var(--freshiby-text-muted)]">per {product.unit}</span>
             </div>
 
             {discountActive ? (
               <div className="flex items-center gap-3">
-                <span className="text-lg text-[#6a7d73] line-through">{'\u20B9'}{formatIndianPrice(product.price)}</span>
-                <span className="rounded-full bg-emerald-600/10 px-3 py-1 text-sm font-semibold text-emerald-700 dark:text-emerald-200">
+                <span className="text-lg text-[var(--freshiby-text-muted)] line-through">{'\u20B9'}{formatIndianPrice(product.price)}</span>
+                <span className="rounded-full bg-[#1E3A2A] px-3 py-1 text-sm font-semibold text-[#4ADE80]">
                   Save {'\u20B9'}
                   {Math.max(0, Math.round(basePrice - discountedPrice))}
                 </span>
@@ -261,8 +261,8 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
             ) : null}
 
             <div className="flex items-center gap-2">
-              <div className={`h-2.5 w-2.5 rounded-full ${inStock ? 'bg-[#16a34a] animate-pulse' : 'bg-red-500'}`} />
-              <span className={`text-sm font-semibold ${inStock ? 'text-[#16a34a]' : 'text-red-500'}`}>
+              <div className={`h-2.5 w-2.5 rounded-full ${inStock ? 'bg-[#22C55E] animate-pulse' : 'bg-[#F43F5E]'}`} />
+              <span className={`text-sm font-semibold ${inStock ? 'text-[#4ADE80]' : 'text-[#F43F5E]'}`}>
                 {inStock ? `In Stock (${product.stock} available)` : 'Out of Stock'}
               </span>
             </div>
@@ -277,7 +277,7 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
                       onClick={handleAddToCart}
                       className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl px-8 py-4 text-base font-bold text-white shadow-xl transition-all duration-300 ${
                         inStock
-                          ? 'bg-[#16a34a] hover:-translate-y-0.5 hover:bg-[#128a3f] shadow-[0_20px_40px_-20px_rgba(22,163,74,0.5)]'
+                          ? 'bg-[#22C55E] hover:-translate-y-0.5 hover:bg-[#16A34A] shadow-[0_20px_40px_-20px_rgba(34,197,94,0.44)]'
                           : 'cursor-not-allowed bg-slate-400'
                       }`}
                     >
@@ -288,22 +288,22 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
                     <motion.div
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center justify-between rounded-2xl border border-[#dce6dc] bg-[#f4f7f5] px-4 py-3 shadow-sm dark:border-[#1a2620] dark:bg-[#1a2620]"
+                      className="flex items-center justify-between rounded-2xl border border-[#2A3D2A] bg-[#1C2B1C] px-4 py-3 shadow-sm"
                     >
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         onClick={handleDecrease}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#10251b] shadow ring-1 ring-black/5 transition hover:bg-[#eef3ef] dark:bg-[#0d1412] dark:text-[#eef7f1] dark:ring-white/10"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#142114] shadow ring-1 ring-black/5 transition hover:bg-[#f3f7f1]"
                       >
                         <Minus className="h-5 w-5" />
                       </motion.button>
-                      <span className="min-w-[3rem] text-center text-lg font-bold tabular-nums text-[#10251b] dark:text-[#eef7f1]">
+                      <span className="min-w-[3rem] text-center text-lg font-bold tabular-nums text-white">
                         {cartItem.quantity}
                       </span>
                       <motion.button
                         whileTap={{ scale: 0.9 }}
                         onClick={handleIncrease}
-                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white text-[#10251b] shadow ring-1 ring-black/5 transition hover:bg-[#eef3ef] dark:bg-[#0d1412] dark:text-[#eef7f1] dark:ring-white/10"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#22C55E] text-white shadow ring-1 ring-black/5 transition hover:bg-[#16A34A]"
                       >
                         <Plus className="h-5 w-5" />
                       </motion.button>
@@ -314,7 +314,7 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
                 <WishlistButton
                   productId={product._id}
                   size={22}
-                  className="h-auto w-16 shrink-0 rounded-2xl border border-[#dce6dc] bg-white/92 shadow-sm hover:bg-white dark:border-[#1a2620] dark:bg-[#111815] dark:hover:bg-[#151f1b]"
+                  className="h-auto w-16 shrink-0 rounded-2xl border border-white/12 bg-white/6 shadow-sm hover:bg-white/10"
                 />
               </div>
             </div>
@@ -323,41 +323,41 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
               {selectedHighlights.map(({ icon: Icon, label, sub, color, bg }) => (
                 <div
                   key={label}
-                  className="flex items-center gap-3 rounded-2xl border border-black/5 bg-white p-4 transition-all hover:shadow-md dark:border-white/10 dark:bg-[#0d1412]"
+                  className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#1C2B1C] p-4 transition-all hover:shadow-md"
                 >
                   <div className={`flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl ${bg} dark:bg-white/5`}>
                     <Icon className={`h-5 w-5 ${color}`} />
                   </div>
                   <div className="flex flex-col">
-                    <span className="text-xs font-bold text-[#10251b] dark:text-[#eef7f1]">{label}</span>
-                    <span className="text-[10px] font-medium text-[#6a7d73]">{sub}</span>
+                    <span className="text-xs font-bold text-white">{label}</span>
+                    <span className="text-[10px] font-medium text-[var(--freshiby-text-muted)]">{sub}</span>
                   </div>
                 </div>
               ))}
             </div>
 
             {product.description ? (
-              <div className="rounded-2xl border border-[#dce6dc] bg-white p-5 dark:border-[#1a2620] dark:bg-[#0d1412]">
+              <div className="rounded-2xl border border-white/10 bg-[#1C2B1C] p-5">
                 <div className="flex items-start gap-3">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-600/10 text-emerald-600 dark:text-emerald-300">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#1E3A2A] text-[#4ADE80]">
                     <Flame className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-[#6a7d73] dark:text-[#8aa195]">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-[#FBBF24]">
                       About this product
                     </h3>
-                    <p className="mt-3 text-sm leading-7 text-[#335044] dark:text-[#b8c9c0]">{product.description}</p>
+                    <p className="mt-3 text-sm leading-7 text-[var(--freshiby-text-muted)]">{product.description}</p>
                   </div>
                 </div>
               </div>
             ) : null}
 
-            <div className="rounded-2xl border border-[#dce6dc] bg-white p-5 dark:border-[#1a2620] dark:bg-[#0d1412]">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#6a7d73] dark:text-[#8aa195]">
+            <div className="rounded-2xl border border-white/10 bg-[#1C2B1C] p-5">
+              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-[#FBBF24]">
                 {product.isIndependentSeller ? 'About the Seller' : 'Sold By'}
               </h3>
               <div className="flex items-center gap-4">
-                <div className="relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#f4f7f5] dark:bg-[#1a2620]">
+                <div className="relative flex h-14 w-14 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/8">
                   {product.storeInfo?.logo ? (
                     <Image
                       src={getOptimizedImageUrl(product.storeInfo.logo, 160)}
@@ -379,21 +379,21 @@ export default function ProductDetailClient({ product }: { product: ProductDetai
                       blurDataURL={getBlurDataURL('#eef3ef')}
                     />
                   ) : (
-                    <Store className="h-6 w-6 text-[#16a34a]" />
+                    <Store className="h-6 w-6 text-[#4ADE80]" />
                   )}
                 </div>
                 <div className="flex-1">
-                  <p className="text-base font-semibold text-[#10251b] dark:text-[#eef7f1]">
+                  <p className="text-base font-semibold text-white">
                     {product.storeInfo?.name || 'FRESHIBY Store'}
                   </p>
                   {product.isIndependentSeller && product.sellerInfo ? (
                     <div className="mt-0.5 flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 text-[#6a7d73]" />
-                      <span className="text-xs text-[#6a7d73]">Independent Seller | {product.sellerInfo.name}</span>
+                      <User className="h-3.5 w-3.5 text-[var(--freshiby-text-muted)]" />
+                      <span className="text-xs text-[var(--freshiby-text-muted)]">Independent Seller | {product.sellerInfo.name}</span>
                     </div>
                   ) : null}
                   {product.storeInfo?.description ? (
-                    <p className="mt-1 line-clamp-2 text-xs text-[#6a7d73]">{product.storeInfo.description}</p>
+                    <p className="mt-1 line-clamp-2 text-xs text-[var(--freshiby-text-muted)]">{product.storeInfo.description}</p>
                   ) : null}
                 </div>
               </div>

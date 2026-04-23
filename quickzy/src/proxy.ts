@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import { auth } from '@/auth'
 
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rateLimit'
+import { normalizeRole } from '@/lib/rbac'
 
 /** Public routes that don't require authentication */
 const PUBLIC_ROUTES = ['/', '/signin', '/register', '/vegetables', '/api/auth', '/dashboard']
@@ -60,15 +61,27 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(signInUrl)
   }
 
-  const role = session.user.role as string | undefined
+  const role = normalizeRole(session.user.role)
+
+  // ── Superadmin can access every route ──
+  if (role === 'superadmin') {
+    return addSecurityHeaders(NextResponse.next())
+  }
 
   if (pathname.startsWith('/user') && role !== 'user') {
     return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
-  if (pathname.startsWith('/delivery') && role !== 'deliveryboy' && role !== 'deliveryBoy') {
+  if (pathname.startsWith('/delivery') && role !== 'deliveryboy') {
     return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
   if (pathname.startsWith('/admin') && role !== 'admin') {
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
+  }
+  if (pathname.startsWith('/moderator') && role !== 'moderator') {
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
+  }
+  if (pathname.startsWith('/superadmin')) {
+    // Only reachable if role !== 'superadmin' (caught above), so block
     return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
 

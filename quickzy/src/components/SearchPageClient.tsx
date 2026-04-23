@@ -37,6 +37,14 @@ interface SearchData {
     categories: string[]
     brands: string[]
   }
+  stores?: {
+    _id: string
+    storeName: string
+    logoUrl?: string
+    coverImageUrl?: string
+    address?: { locality?: string }
+    avgRating?: number
+  }[]
   searchMeta?: {
     engine: 'local-index' | 'elasticsearch'
     personalized: boolean
@@ -86,7 +94,7 @@ export default function SearchPage() {
   const [minPrice, setMinPrice] = useState(currentMinPrice)
   const [maxPrice, setMaxPrice] = useState(currentMaxPrice)
 
-  // ── Blinkit-style: inline suggestions + recent searches ──
+  // Search-page suggestions: shared across mobile and desktop.
   const [liveQuery, setLiveQuery] = useState(q)
   const [inlineSuggestions, setInlineSuggestions] = useState<InlineSuggestion[]>([])
   const [suggestionsLoading, setSuggestionsLoading] = useState(false)
@@ -315,7 +323,7 @@ export default function SearchPage() {
             onClick={() => router.push(buildUrl({ category: '', page: '1' }))}
             className={`w-full rounded-[18px] px-3 py-3 text-left text-sm transition ${
               !currentCategory
-                ? 'bg-orange-400/16 font-semibold text-orange-100'
+                ? 'bg-[#F5720A]/16 font-semibold text-[#FBBF24]'
                 : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
             }`}
           >
@@ -327,7 +335,7 @@ export default function SearchPage() {
               onClick={() => router.push(buildUrl({ category: categoryOption, page: '1' }))}
               className={`w-full rounded-[18px] px-3 py-3 text-left text-sm transition ${
                 currentCategory === categoryOption
-                  ? 'bg-orange-400/16 font-semibold text-orange-100'
+                  ? 'bg-[#F5720A]/16 font-semibold text-[#FBBF24]'
                   : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
@@ -358,7 +366,7 @@ export default function SearchPage() {
         </div>
         <button
           onClick={applyPriceFilter}
-          className="mt-3 w-full rounded-[18px] bg-gradient-to-r from-orange-500 to-orange-400 py-3 text-sm font-semibold text-white shadow-[0_18px_40px_-24px_rgba(255,132,0,0.58)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_54px_-28px_rgba(255,132,0,0.66)]"
+          className="mt-3 w-full rounded-[18px] bg-gradient-to-r from-[#22C55E] to-[#16A34A] py-3 text-sm font-semibold text-white shadow-[0_18px_40px_-24px_rgba(34,197,94,0.42)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_54px_-28px_rgba(34,197,94,0.52)]"
         >
           Apply range
         </button>
@@ -372,7 +380,7 @@ export default function SearchPage() {
               onClick={() => router.push(buildUrl({ brand: '', page: '1' }))}
               className={`w-full rounded-[18px] px-3 py-3 text-left text-sm transition ${
                 !currentBrand
-                  ? 'bg-orange-400/16 font-semibold text-orange-100'
+                  ? 'bg-[#F5720A]/16 font-semibold text-[#FBBF24]'
                   : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
@@ -384,7 +392,7 @@ export default function SearchPage() {
                 onClick={() => router.push(buildUrl({ brand: brandOption, page: '1' }))}
                 className={`w-full rounded-[18px] px-3 py-3 text-left text-sm transition ${
                   currentBrand === brandOption
-                    ? 'bg-orange-400/16 font-semibold text-orange-100'
+                    ? 'bg-[#F5720A]/16 font-semibold text-[#FBBF24]'
                     : 'text-white/65 hover:bg-white/[0.05] hover:text-white'
                 }`}
               >
@@ -402,7 +410,7 @@ export default function SearchPage() {
             setMaxPrice('')
             router.push(buildUrl({ category: '', brand: '', minPrice: '', maxPrice: '', page: '1' }))
           }}
-          className="w-full rounded-[18px] border border-red-300/18 bg-red-400/8 py-3 text-sm font-semibold text-red-100 transition hover:bg-red-400/12"
+          className="w-full rounded-[18px] border border-[#F43F5E]/20 bg-[#F43F5E]/10 py-3 text-sm font-semibold text-[#FFD4DD] transition hover:bg-[#F43F5E]/14"
         >
           Clear all filters
         </button>
@@ -415,16 +423,15 @@ export default function SearchPage() {
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <section className="freshiby-luxe-panel px-6 py-8 sm:px-8">
           <div className="max-w-2xl mb-6">
-            <p className="text-[0.78rem] font-semibold uppercase tracking-[0.3em] text-emerald-300/90">Search the market</p>
+            <p className="text-[0.78rem] font-semibold uppercase tracking-[0.3em] text-[#FBBF24]">Search the market</p>
             <h1 className="mt-3 text-3xl font-bold tracking-[-0.05em] text-white sm:text-[2.5rem]">
               {q ? <>Results for &ldquo;{q}&rdquo;</> : 'What are you looking for?'}
             </h1>
           </div>
 
-          {/* ── Blinkit-style search input ── */}
-          <form onSubmit={handleSearchSubmit} className="relative">
-            <div className="group flex h-14 items-center rounded-[30px] border border-white/10 bg-[#162132]/94 px-5 shadow-[0_26px_60px_-34px_rgba(3,7,18,0.88),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-2xl transition-all duration-300 focus-within:-translate-y-0.5 focus-within:border-orange-300/70 focus-within:shadow-[0_30px_70px_-34px_rgba(255,132,0,0.42),0_18px_48px_-34px_rgba(0,0,0,0.85)]">
-              <Search className="mr-3 h-6 w-6 shrink-0 text-white/42 transition-colors group-focus-within:text-orange-300" />
+          <form onSubmit={handleSearchSubmit} className="relative max-w-3xl lg:hidden">
+            <div className="group flex h-14 items-center rounded-[30px] border border-white/10 bg-[var(--color-bg-input)]/94 px-5 shadow-[0_26px_60px_-34px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-2xl transition-all duration-300 focus-within:-translate-y-0.5 focus-within:border-[#22C55E]/50 focus-within:shadow-[0_30px_70px_-34px_rgba(34,197,94,0.24),0_18px_48px_-34px_rgba(0,0,0,0.85)]">
+              <Search className="mr-3 h-6 w-6 shrink-0 text-white/42 transition-colors group-focus-within:text-[#4ADE80]" />
               <input
                 ref={searchInputRef}
                 type="text"
@@ -440,75 +447,123 @@ export default function SearchPage() {
                   <X className="h-4 w-4" />
                 </button>
               )}
-              <button type="submit" className="shrink-0 rounded-[20px] bg-gradient-to-r from-orange-500 to-orange-400 px-5 py-2 text-sm font-semibold text-white shadow-[0_18px_36px_-22px_rgba(255,132,0,0.6)] transition hover:opacity-95">Search</button>
+              <button type="submit" className="shrink-0 rounded-[20px] bg-gradient-to-r from-[#22C55E] to-[#16A34A] px-5 py-2 text-sm font-semibold text-white shadow-[0_18px_36px_-22px_rgba(34,197,94,0.42)] transition hover:opacity-95">Search</button>
             </div>
           </form>
 
-          {/* ── Live inline suggestions ── */}
+          {/* Live inline suggestions */}
           <AnimatePresence>
-            {showSuggestions && liveQuery.trim().length > 0 && (inlineSuggestions.length > 0 || suggestionsLoading || didYouMeanInline) && (
+            {showSuggestions && (liveQuery.trim().length > 0 || recentSearches.length > 0) && (inlineSuggestions.length > 0 || suggestionsLoading || didYouMeanInline || liveQuery.trim().length === 0) && (
               <motion.div
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
-                className="mt-3 rounded-[24px] border border-white/10 bg-[#162132]/96 p-3 shadow-[0_32px_80px_-40px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
+                className="mt-3 max-w-3xl lg:hidden rounded-[24px] border border-white/10 bg-[rgba(15,26,15,0.96)] p-3 shadow-[0_32px_80px_-40px_rgba(0,0,0,0.9)] backdrop-blur-2xl"
               >
-                {didYouMeanInline && didYouMeanInline.toLowerCase() !== liveQuery.trim().toLowerCase() && (
-                  <button
-                    onClick={() => executeSearch(didYouMeanInline)}
-                    className="mb-2 flex w-full items-center gap-2 rounded-[18px] px-4 py-3 text-left text-sm font-semibold text-orange-200 transition hover:bg-orange-400/10"
-                  >
-                    <Sparkles className="h-4 w-4 text-orange-300" />
-                    Did you mean &ldquo;{didYouMeanInline}&rdquo;?
-                  </button>
-                )}
-                {suggestionsLoading && inlineSuggestions.length === 0 ? (
-                  <div className="flex items-center gap-3 px-4 py-4">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-orange-400" />
-                    <span className="text-sm text-white/50">Finding matches...</span>
-                  </div>
-                ) : (
-                  <div className="space-y-0.5">
-                    {inlineSuggestions.map((s) => {
-                      const lowerQuery = liveQuery.trim().toLowerCase()
-                      const matchIndex = s.name.toLowerCase().indexOf(lowerQuery)
-                      return (
-                        <button
-                          key={s.id}
-                          onClick={() => executeSearch(s.name)}
-                          className="flex w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition hover:bg-white/[0.06]"
+                {liveQuery.trim().length === 0 ? (
+                  <>
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.24em] text-white/45">
+                        <Clock className="h-3.5 w-3.5" />
+                        Recent searches
+                      </div>
+                      <button
+                        type="button"
+                        onClick={clearAllRecentSearches}
+                        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-white/40 transition hover:bg-white/5 hover:text-white/60"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Clear all
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {recentSearches.map((term) => (
+                        <div
+                          key={`focused-recent-${term}`}
+                          className="group flex items-center gap-2 rounded-[18px] border border-white/8 bg-white/[0.04] px-3 py-2.5 transition hover:border-[#22C55E]/20 hover:bg-[#22C55E]/[0.06]"
                         >
-                          <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[14px] border border-white/10 bg-white/5">
-                            {s.image ? (
-                              <Image src={s.image} alt={s.name} fill sizes="40px" className="object-contain p-1" />
-                            ) : (
-                              <div className="h-full w-full bg-gradient-to-br from-emerald-500/20 to-lime-400/10" />
-                            )}
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-white/90">
-                              {matchIndex >= 0 ? (
-                                <>
-                                  {s.name.slice(0, matchIndex)}
-                                  <span className="font-bold text-orange-300">{s.name.slice(matchIndex, matchIndex + lowerQuery.length)}</span>
-                                  {s.name.slice(matchIndex + lowerQuery.length)}
-                                </>
-                              ) : s.name}
-                            </p>
-                            <p className="mt-0.5 truncate text-xs text-white/40">{s.category} • {s.price}/{s.unit}</p>
-                          </div>
-                          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-white/20" />
-                        </button>
-                      )
-                    })}
-                  </div>
+                          <button
+                            type="button"
+                            onClick={() => executeSearch(term)}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            <Clock className="h-4 w-4 shrink-0 text-white/35" />
+                            <span className="truncate text-sm font-medium text-white/80 transition group-hover:text-[#4ADE80]">
+                              {term}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeRecentSearch(term)}
+                            className="rounded-full p-1 text-white/25 transition hover:bg-white/10 hover:text-white/60"
+                            aria-label={`Remove ${term} from recent searches`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {didYouMeanInline && didYouMeanInline.toLowerCase() !== liveQuery.trim().toLowerCase() && (
+                      <button
+                        onClick={() => executeSearch(didYouMeanInline)}
+                        className="mb-2 flex w-full items-center gap-2 rounded-[18px] px-4 py-3 text-left text-sm font-semibold text-[#FBBF24] transition hover:bg-[#F5720A]/10"
+                      >
+                        <Sparkles className="h-4 w-4 text-[#FBBF24]" />
+                        Did you mean &ldquo;{didYouMeanInline}&rdquo;?
+                      </button>
+                    )}
+                    {suggestionsLoading && inlineSuggestions.length === 0 ? (
+                      <div className="flex items-center gap-3 px-4 py-4">
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-[#22C55E]" />
+                        <span className="text-sm text-white/50">Finding matches...</span>
+                      </div>
+                    ) : (
+                      <div className="space-y-0.5">
+                        {inlineSuggestions.map((s) => {
+                          const lowerQuery = liveQuery.trim().toLowerCase()
+                          const matchIndex = s.name.toLowerCase().indexOf(lowerQuery)
+                          return (
+                            <button
+                              key={s.id}
+                              onClick={() => executeSearch(s.name)}
+                              className="flex w-full items-center gap-3 rounded-[18px] px-3 py-2.5 text-left transition hover:bg-white/[0.06]"
+                            >
+                              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[14px] border border-white/10 bg-white/5">
+                                {s.image ? (
+                                  <Image src={s.image} alt={s.name} fill sizes="40px" className="object-contain p-1" />
+                                ) : (
+                                  <div className="h-full w-full bg-gradient-to-br from-[#22C55E]/18 to-[#1E3A2A]" />
+                                )}
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-sm font-medium text-white/90">
+                                  {matchIndex >= 0 ? (
+                                    <>
+                                      {s.name.slice(0, matchIndex)}
+                                      <span className="font-bold text-[#FBBF24]">{s.name.slice(matchIndex, matchIndex + lowerQuery.length)}</span>
+                                      {s.name.slice(matchIndex + lowerQuery.length)}
+                                    </>
+                                  ) : s.name}
+                                </p>
+                                <p className="mt-0.5 truncate text-xs text-white/40">{s.category} - {s.price}/{s.unit}</p>
+                              </div>
+                              <TrendingUp className="h-3.5 w-3.5 shrink-0 text-white/20" />
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </>
                 )}
               </motion.div>
             )}
           </AnimatePresence>
 
-          {/* ── Recent searches (when no query) ── */}
+          {/* Recent searches when the search box is idle */}
           {!q && !showSuggestions && recentSearches.length > 0 && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-6">
               <div className="mb-3 flex items-center justify-between">
@@ -523,8 +578,8 @@ export default function SearchPage() {
               </div>
               <div className="flex flex-wrap gap-2">
                 {recentSearches.map((term) => (
-                  <div key={term} className="group flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] pl-4 pr-2 py-2 transition hover:border-orange-300/20 hover:bg-orange-400/[0.06]">
-                    <button onClick={() => executeSearch(term)} className="text-sm font-medium text-white/70 transition group-hover:text-orange-200">
+                  <div key={term} className="group flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] pl-4 pr-2 py-2 transition hover:border-[#22C55E]/20 hover:bg-[#22C55E]/[0.06]">
+                    <button onClick={() => executeSearch(term)} className="text-sm font-medium text-white/70 transition group-hover:text-[#4ADE80]">
                       {term}
                     </button>
                     <button onClick={() => removeRecentSearch(term)} className="rounded-full p-1 text-white/25 transition hover:bg-white/10 hover:text-white/60">
@@ -536,10 +591,16 @@ export default function SearchPage() {
             </motion.div>
           )}
 
-          {/* ── Empty state when no query ── */}
+          {/* Empty state when no query */}
           {!q && (
-            <div className="mt-8 text-center">
-              <p className="text-sm leading-8 text-white/45">Start typing to see live suggestions, or browse your recent searches above.</p>
+            <div className="mt-8 flex flex-col items-center text-center">
+              <div className="freshiby-empty-illustration mb-5">
+                <Search className="h-12 w-12 text-[#FBBF24]" />
+              </div>
+              <h2 className="text-2xl font-semibold text-white">Find tonight&apos;s essentials faster</h2>
+              <p className="mt-3 max-w-xl text-sm leading-8 text-white/45">
+                Start typing to see live suggestions, or browse your recent searches above.
+              </p>
             </div>
           )}
         </section>
@@ -547,7 +608,7 @@ export default function SearchPage() {
         {q && (<>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="freshiby-luxe-chip text-sm font-semibold text-white/78">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.62)]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E] shadow-[0_0_16px_rgba(34,197,94,0.52)]" />
             {(data?.totalCount ?? 0).toLocaleString('en-IN')} products found
           </div>
 
@@ -558,7 +619,7 @@ export default function SearchPage() {
                 className="freshiby-luxe-chip min-w-[188px] justify-between text-sm font-semibold text-white/82"
               >
                 <span className="inline-flex items-center gap-2">
-                  <ArrowUpDown className="h-4 w-4 text-orange-200/80" />
+                  <ArrowUpDown className="h-4 w-4 text-[#FBBF24]/80" />
                   {sortOptions.find((option) => option.value === currentSort)?.label || 'Sort'}
                 </span>
                 <ChevronDown className="h-4 w-4 text-white/40" />
@@ -581,7 +642,7 @@ export default function SearchPage() {
                         }}
                         className={`w-full rounded-[18px] px-4 py-3 text-left text-sm transition ${
                           currentSort === option.value
-                            ? 'bg-orange-400/16 font-semibold text-orange-100'
+                            ? 'bg-[#F5720A]/16 font-semibold text-[#FBBF24]'
                             : 'text-white/68 hover:bg-white/[0.05] hover:text-white'
                         }`}
                       >
@@ -597,7 +658,7 @@ export default function SearchPage() {
               onClick={() => setFiltersOpen((prev) => !prev)}
               className="freshiby-luxe-chip text-sm font-semibold text-white/82 lg:hidden"
             >
-              <SlidersHorizontal className="h-4 w-4 text-orange-200/80" />
+              <SlidersHorizontal className="h-4 w-4 text-[#FBBF24]/80" />
               Filters
             </button>
           </div>
@@ -606,7 +667,7 @@ export default function SearchPage() {
         {data?.didYouMean && data.didYouMean.toLowerCase() !== q.toLowerCase() ? (
           <button
             onClick={() => router.push(buildUrl({ q: data.didYouMean || '', page: '1' }))}
-            className="mt-5 inline-flex items-center gap-2 rounded-full border border-orange-300/16 bg-orange-400/10 px-4 py-3 text-sm font-semibold text-orange-100 transition hover:bg-orange-400/14"
+            className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#F5720A]/16 bg-[#F5720A]/10 px-4 py-3 text-sm font-semibold text-[#FBBF24] transition hover:bg-[#F5720A]/14"
           >
             <Sparkles className="h-4 w-4" />
             Did you mean &ldquo;{data.didYouMean}&rdquo;?
@@ -631,8 +692,8 @@ export default function SearchPage() {
           <main className="min-w-0 flex-1">
             {!loading && data?.aiRecommendations && data.aiRecommendations.length > 0 ? (
               <section className="freshiby-luxe-panel mb-6 p-5">
-                <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-emerald-200/86">
-                  <Sparkles className="h-4 w-4 text-emerald-300" />
+                <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-[#FBBF24]">
+                  <Sparkles className="h-4 w-4 text-[#FBBF24]" />
                   AI picks for this search
                 </div>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
@@ -649,6 +710,40 @@ export default function SearchPage() {
               </section>
             ) : null}
 
+            {data?.stores && data.stores.length > 0 && (
+              <section className="mb-10">
+                <h3 className="mb-4 text-xs font-bold uppercase tracking-[0.24em] text-white/40">Stores Matching &ldquo;{q}&rdquo;</h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {data.stores.map((store) => (
+                    <div
+                      key={`store-${store._id}`}
+                      onClick={() => router.push(`/store/${store._id}`)}
+                      className="group cursor-pointer flex items-center justify-between rounded-[22px] border border-white/10 p-4 transition hover:bg-white/[0.04]"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="relative h-14 w-14 overflow-hidden rounded-[14px] bg-white/5 border border-white/10">
+                          {store.logoUrl ? (
+                            <Image src={store.logoUrl} alt={store.storeName} fill className="object-cover" sizes="56px" />
+                          ) : (
+                            <div className="h-full w-full bg-gradient-to-br from-[#22C55E]/18 to-[#1E3A2A]" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="text-base font-semibold text-white group-hover:text-[#4ADE80] transition">
+                            {store.storeName}
+                          </div>
+                          <div className="mt-1 text-xs text-white/40">
+                            {store.address?.locality || 'Local Store'}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronDown className="h-5 w-5 -rotate-90 text-white/20 transition group-hover:text-white/40" />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {loading ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                 {Array.from({ length: 12 }).map((_, index) => (
@@ -661,12 +756,55 @@ export default function SearchPage() {
               </div>
             ) : data?.products.length === 0 ? (
               <div className="freshiby-luxe-panel-strong flex flex-col items-center justify-center px-6 py-24 text-center">
-                <Search className="mb-5 h-16 w-16 text-white/20" />
-                <h2 className="text-2xl font-bold text-white">No products found</h2>
-                <p className="mt-3 max-w-md text-sm leading-7 text-white/54">Try a broader search or clear a filter to reopen the catalog.</p>
+                <div className="freshiby-empty-illustration mb-5">
+                  <Search className="h-14 w-14 text-[#FBBF24]" />
+                </div>
+                <h2 className="text-2xl font-semibold text-white">No products found</h2>
+                <p className="mt-3 max-w-md text-sm leading-7 text-white/54">
+                  Try a broader search or clear a filter to reopen the catalog.
+                </p>
+                {currentCategory || currentBrand || currentMinPrice || currentMaxPrice ? (
+                  <button
+                    onClick={() => {
+                      setMinPrice('')
+                      setMaxPrice('')
+                      router.push(buildUrl({ category: '', brand: '', minPrice: '', maxPrice: '', page: '1' }))
+                    }}
+                    className="mt-6 inline-flex h-11 items-center justify-center rounded-full border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.9)] px-5 text-sm font-medium text-white transition hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.96)]"
+                  >
+                    Clear filters
+                  </button>
+                ) : null}
               </div>
             ) : (
               <>
+                {searchData.stores && searchData.stores.length > 0 ? (
+                  <section className="freshiby-luxe-panel mb-6 p-5">
+                    <div className="mb-4 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.24em] text-[#22C55E]">
+                      <Sparkles className="h-4 w-4 text-[#22C55E]" />
+                      Matching Stores
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {searchData.stores.map((store) => (
+                        <div key={`store-${store._id}`} onClick={() => router.push(`/store/${store._id}`)} className="cursor-pointer group flex items-center gap-4 rounded-[22px] border border-white/10 bg-white/5 p-4 transition-all hover:bg-white/10">
+                          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-white/20">
+                            {store.logoUrl ? (
+                              <Image src={store.logoUrl} alt={store.storeName} fill className="object-cover" />
+                            ) : (
+                              <div className="h-full w-full bg-gradient-to-br from-[#22C55E]/18 to-[#1E3A2A]" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="truncate text-base font-semibold text-white">{store.storeName}</h3>
+                            <p className="truncate text-xs text-white/50">{store.address?.locality || 'Local Store'}</p>
+                            {store.avgRating && <p className="text-xs text-[#FBBF24] mt-1">★ {Number(store.avgRating).toFixed(1)}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ) : null}
+
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                   {searchData.products.map((product, index) => (
                     <motion.div

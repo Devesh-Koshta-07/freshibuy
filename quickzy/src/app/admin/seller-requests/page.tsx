@@ -1,6 +1,5 @@
-import SellerRequestsClient from './SellerRequestsClient'
+import { redirect } from 'next/navigation'
 
 export default function SellerRequestsPage() {
-  return <SellerRequestsClient />
+  redirect('/admin/listings')
 }
-

@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import type { DeliveryPayoutPreference } from "@/lib/deliveryFinance";
+import type { Role } from "@/lib/rbac";
 interface IUser {
     _id?:mongoose.Types.ObjectId;
     addresses?: Array<{
@@ -18,9 +20,10 @@ interface IUser {
     email: string;
     password?: string;
     mobile?: string;
-    role:"user"|"deliveryboy"|"admin"
+    role: Role
     image?:string;
     authProvider?: "credentials" | "google" | "otp";
+    deliveryPayoutPreference?: DeliveryPayoutPreference;
     locationAccuracyMeters?: number;
     locationUpdatedAt?: Date;
     location?: {
@@ -41,7 +44,13 @@ isOnline:boolean
     storeProfile?:{
         name?:string;
         logo?:string;
+        banner?:string;
         address?:string;
+        about?:string;
+        phone?:string;
+        email?:string;
+        businessHours?:string;
+        website?:string;
         latitude?:number;
         longitude?:number;
         radiusKm?:number;
@@ -56,7 +65,39 @@ isOnline:boolean
         ratingAvg?:number;
         ratingCount?:number;
     }
+    sellerTier?: "gold" | "silver" | "new";
     wishlist?: mongoose.Types.ObjectId[];
+    demandLevel?: number;
+    policyViolations?: number;
+    demandPrivilegesSuspendedUntil?: Date;
+    proSubscription?: {
+        active?: boolean;
+        startDate?: Date;
+        endDate?: Date;
+        creditMultiplier?: number;
+        stripeSessionId?: string;
+        stripeSubscriptionId?: string;
+    };
+    mfa?: {
+        secret?: string;
+        enabled?: boolean;
+        enabledAt?: Date;
+        recoveryCodes?: string[];
+    };
+    stripeConnectedAccountId?: string;
+    stripeConnectStatus?: {
+        payoutsEnabled?: boolean;
+        chargesEnabled?: boolean;
+        detailsSubmitted?: boolean;
+        updatedAt?: Date;
+    };
+    deliveryMetrics?: {
+        avgRating?: number;
+        totalDeliveries?: number;
+        cancelledCount?: number;
+        lastActiveAt?: Date;
+    };
+    isBlocked?: boolean;
 }
 const userSchema = new mongoose.Schema<IUser>({
 name:{
@@ -91,7 +132,7 @@ mobile:{
 },
 role:{
     type:String,
-    enum:["user","deliveryboy","admin"],
+    enum:["user","deliveryboy","admin","moderator","superadmin"],
     default:"user"
 
 },
@@ -101,6 +142,11 @@ image:{
 authProvider:{
     type:String,
     enum:["credentials","google","otp"]
+},
+deliveryPayoutPreference:{
+    type:String,
+    enum:["daily","weekly","monthly"],
+    default:"weekly"
 },
 locationAccuracyMeters:{
     type:Number,
@@ -145,7 +191,13 @@ addresses: [
 storeProfile:{
     name:{type:String, trim:true},
     logo:{type:String},
+    banner:{type:String},
     address:{type:String},
+    about:{type:String},
+    phone:{type:String},
+    email:{type:String},
+    businessHours:{type:String},
+    website:{type:String},
     latitude:{type:Number},
     longitude:{type:Number},
     radiusKm:{type:Number, min:0, default:10},
@@ -160,13 +212,50 @@ sellerStatus:{
     ratingAvg:{type:Number, min:0, max:5, default:0},
     ratingCount:{type:Number, min:0, default:0}
 },
-wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Grocery' }]
+sellerTier: {
+    type: String,
+    enum: ["gold", "silver", "new"],
+    default: "new",
+},
+wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Grocery' }],
+demandLevel: { type: Number, default: 1, min: 1, max: 5 },
+policyViolations: { type: Number, default: 0, min: 0 },
+demandPrivilegesSuspendedUntil: { type: Date },
+proSubscription: {
+    active: { type: Boolean, default: false },
+    startDate: { type: Date },
+    endDate: { type: Date },
+    creditMultiplier: { type: Number, default: 1, min: 1, max: 5 },
+    stripeSessionId: { type: String, trim: true },
+    stripeSubscriptionId: { type: String, trim: true },
+},
+mfa: {
+    secret: { type: String, trim: true },
+    enabled: { type: Boolean, default: false },
+    enabledAt: { type: Date },
+    recoveryCodes: [{ type: String }]
+},
+stripeConnectedAccountId: { type: String, trim: true, maxlength: 255 },
+stripeConnectStatus: {
+    payoutsEnabled: { type: Boolean, default: false },
+    chargesEnabled: { type: Boolean, default: false },
+    detailsSubmitted: { type: Boolean, default: false },
+    updatedAt: { type: Date },
+},
+deliveryMetrics: {
+    avgRating: { type: Number, min: 0, max: 5, default: 0 },
+    totalDeliveries: { type: Number, default: 0, min: 0 },
+    cancelledCount: { type: Number, default: 0, min: 0 },
+    lastActiveAt: { type: Date },
+},
+isBlocked: { type: Boolean, default: false }
 
 },{timestamps: true})
 userSchema.index({location:"2dsphere"})
 userSchema.index({username: 1}, {unique: true, sparse: true})
 
-const User=mongoose.models.User || mongoose.model<IUser>("User",userSchema);
+delete mongoose.models.User;
+delete mongoose.connection.models["User"];
+
+const User = mongoose.model("User", userSchema);
 export default User
-
-

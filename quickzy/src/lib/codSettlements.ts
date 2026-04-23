@@ -8,7 +8,7 @@ export async function syncCodSettlements() {
       paymentMethod: 'cod',
       assignedDeliveryBoy: { $ne: null },
     })
-      .select('_id totalAmount assignedDeliveryBoy')
+      .select('_id totalAmount assignedDeliveryBoy store')
       .lean()
 
     if (!codOrders.length) return
@@ -23,9 +23,25 @@ export async function syncCodSettlements() {
       ).map((settlement) => String(settlement.order)),
     )
 
+    if (codOrders.some((order) => order.store && existingOrderIds.has(String(order._id)))) {
+      await Promise.all(
+        codOrders
+          .filter((order) => order.store && existingOrderIds.has(String(order._id)))
+          .map((order) =>
+            CodSettlement.updateOne(
+              { order: order._id, $or: [{ store: { $exists: false } }, { store: null }] },
+              { $set: { store: order.store } },
+            ),
+          ),
+      ).catch(() => {
+        return
+      })
+    }
+
     const newSettlements = codOrders
       .filter((order) => !existingOrderIds.has(String(order._id)))
       .map((order) => ({
+        store: order.store,
         deliveryBoy: order.assignedDeliveryBoy,
         order: order._id,
         amount: order.totalAmount ?? 0,

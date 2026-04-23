@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { getSearchResponse } from "@/lib/search/searchEngine";
+import User from "@/models/user.model";
 import { finalizeApiResponse } from "@/lib/performance/api";
 
 const ROUTE_NAME = "api-search";
@@ -23,19 +24,34 @@ export async function GET(req: NextRequest) {
     const session = await auth().catch(() => null);
     const { searchParams } = req.nextUrl;
 
-    const payload = await getSearchResponse({
-      q: searchParams.get("q"),
-      category: searchParams.get("category"),
-      brand: searchParams.get("brand"),
-      minPrice: parseNumericParam(searchParams.get("minPrice")),
-      maxPrice: parseNumericParam(searchParams.get("maxPrice")),
-      sort: searchParams.get("sort") || "relevance",
-      page: Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1),
-      limit: 24,
-      userId: session?.user?.id || null,
-    });
+    const q = searchParams.get("q");
 
-    return finalizeApiResponse(NextResponse.json(payload), ROUTE_NAME, startTime);
+    const [payload, stores] = await Promise.all([
+      getSearchResponse({
+        q,
+        category: searchParams.get("category"),
+        brand: searchParams.get("brand"),
+        minPrice: parseNumericParam(searchParams.get("minPrice")),
+        maxPrice: parseNumericParam(searchParams.get("maxPrice")),
+        sort: searchParams.get("sort") || "relevance",
+        page: Math.max(1, Number.parseInt(searchParams.get("page") || "1", 10) || 1),
+        limit: 24,
+        userId: session?.user?.id || null,
+      }),
+      q ? User.find({
+        role: { $in: ["admin", "superadmin", "seller"] },
+        "storeProfile.name": { $regex: new RegExp(q, "i") }
+      }).select("storeProfile").limit(3).lean() : Promise.resolve([])
+    ]);
+
+    const mappedStores = stores.map((s: any) => ({
+      _id: s._id,
+      storeName: s.storeProfile?.name || "Store",
+      logoUrl: s.storeProfile?.logo,
+      address: { locality: s.storeProfile?.address }
+    }));
+
+    return finalizeApiResponse(NextResponse.json({ ...payload, stores: mappedStores }), ROUTE_NAME, startTime);
   } catch (error) {
     console.error("[search] Error:", error);
     return finalizeApiResponse(
@@ -48,6 +64,7 @@ export async function GET(req: NextRequest) {
           totalPages: 0,
           filters: { categories: [], brands: [] },
           didYouMean: null,
+          stores: [],
           searchMeta: {
             engine: "local-index",
             personalized: false,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { finalizeApiResponse } from "@/lib/performance/api";
 import { getSearchSuggestions } from "@/lib/search/searchEngine";
+import User from "@/models/user.model";
 
 const ROUTE_NAME = "api-search-suggest";
 
@@ -18,22 +19,46 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const response = await getSearchSuggestions({
-      q,
-      limit: 8,
-    });
+    const [response, stores] = await Promise.all([
+      getSearchSuggestions({
+        q,
+        limit: 8,
+      }),
+      User.find({
+        role: { $in: ["admin", "superadmin", "seller"] },
+        "storeProfile.name": { $regex: new RegExp(q, "i") },
+      })
+        .select("storeProfile")
+        .limit(3)
+        .lean(),
+    ]);
+
+    const mappedStores = stores.map((s: any) => ({
+      id: s._id.toString(),
+      name: s.storeProfile?.name || "Store",
+      image: s.storeProfile?.logo || "",
+      price: "",
+      unit: "Store",
+      category: "Stores",
+      slug: `/store/${s._id.toString()}`,
+      isStore: true,
+    }));
 
     return finalizeApiResponse(
       NextResponse.json({
-        suggestions: response.suggestions.map((product) => ({
-          id: product._id,
-          name: product.name,
-          image: product.image,
-          price: product.price,
-          unit: product.unit,
-          category: product.category,
-          slug: product.slug,
-        })),
+        suggestions: [
+          ...mappedStores,
+          ...response.suggestions.map((product) => ({
+            id: product._id,
+            name: product.name,
+            image: product.image,
+            price: product.price,
+            unit: product.unit,
+            category: product.category,
+            slug: product.slug,
+            isStore: false,
+          })),
+        ],
         didYouMean: response.didYouMean,
       }),
       ROUTE_NAME,

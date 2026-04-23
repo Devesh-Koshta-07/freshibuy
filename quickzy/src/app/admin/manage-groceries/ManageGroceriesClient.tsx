@@ -215,13 +215,13 @@ export default function ManageGroceriesClient({
     <div className="mx-auto max-w-6xl">
       <header className="max-w-3xl">
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-emerald-700/85 dark:text-emerald-300/85">
-          FRESHIBY Admin
+          FRESHIBY Store Console
         </p>
         <h1 className="mt-2 text-4xl font-extrabold leading-[1.05] tracking-[-0.045em] text-[#052614] dark:text-white sm:text-[2.85rem]">
-          Manage Groceries
+          Approved Catalog
         </h1>
         <p className="mt-3 text-sm leading-7 text-[#335044] dark:text-white/60">
-          Keep inventory, visibility, and pricing up to date across your catalog.
+          Only moderator-approved products appear here. Adjust stock, pricing, and visibility after approval.
         </p>
       </header>
 
@@ -242,11 +242,11 @@ export default function ManageGroceriesClient({
               {filtered.length} results
             </span>
             <Link
-              href="/admin/add-grocery"
+              href="/admin/listings"
               className="inline-flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-500 px-4 text-xs font-semibold text-white shadow-[0_18px_40px_-26px_rgba(16,185,129,0.62)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_52px_-28px_rgba(16,185,129,0.62)]"
             >
               <PlusCircle className="h-4 w-4" />
-              Add grocery
+              Submit listing
             </Link>
           </div>
         </div>
@@ -382,11 +382,11 @@ export default function ManageGroceriesClient({
               Try a different search or add a new item.
             </p>
             <Link
-              href="/admin/add-grocery"
+              href="/admin/listings"
               className="mt-6 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-500 px-5 py-3 text-sm font-semibold text-white shadow-[0_18px_40px_-26px_rgba(16,185,129,0.62)] transition hover:-translate-y-0.5 hover:shadow-[0_28px_52px_-28px_rgba(16,185,129,0.62)]"
             >
               <PlusCircle className="h-5 w-5" />
-              Add Grocery
+              Submit Listing
             </Link>
           </div>
         )}
@@ -398,7 +398,7 @@ export default function ManageGroceriesClient({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[999] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[999] overflow-y-auto bg-black/55 p-4 backdrop-blur-sm"
             onClick={closeEditor}
           >
             <motion.div
@@ -406,7 +406,7 @@ export default function ManageGroceriesClient({
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 18, opacity: 0, scale: 0.98 }}
               transition={{ duration: 0.25, ease: QZ_EASE }}
-              className="w-full max-w-xl overflow-hidden rounded-3xl border border-white/35 bg-white/70 shadow-[0_30px_90px_-55px_rgba(0,0,0,0.75)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0b1110]/85"
+              className="my-6 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-white/35 bg-white/70 shadow-[0_30px_90px_-55px_rgba(0,0,0,0.75)] backdrop-blur-2xl dark:border-white/10 dark:bg-[#0b1110]/85"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="border-b border-black/5 px-6 py-5 dark:border-white/10">
@@ -414,7 +414,7 @@ export default function ManageGroceriesClient({
                 <p className="mt-1 text-sm text-[#335044] dark:text-white/60">Update pricing, stock, and visibility.</p>
               </div>
 
-              <div className="space-y-4 px-6 py-6">
+              <div className="freshiby-luxe-scroll flex-1 space-y-4 overflow-y-auto px-6 py-6">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b8176] dark:text-white/45">Name</label>

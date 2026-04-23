@@ -1,60 +1,105 @@
-import { NextRequest, NextResponse } from "next/server";
-import connectDB from "@/lib/db";
-import { estimateEtaQuick } from "@/lib/deliveryEta";
+import { NextRequest, NextResponse } from 'next/server'
 
-/**
- * GET /api/stores/nearest-eta?lat=...&lon=...
- * Returns the dynamic ETA from the nearest store based on Haversine distance.
- */
+import { estimateEtaQuick } from '@/lib/deliveryEta'
+import { formatEtaArrivalLabel, formatEtaDurationLabel } from '@/lib/locationStorage'
+import { getSupabase } from '@/lib/supabase'
+
+const DEFAULT_ETA_MINUTES = 8
+
+type StoreRow = {
+  id: string
+  name: string
+  lat: number | string
+  lng: number | string
+  base_eta_minutes?: number | null
+}
+
+const toNumber = (value: unknown) => {
+  const numeric = typeof value === 'string' ? Number.parseFloat(value) : Number(value)
+  return Number.isFinite(numeric) ? numeric : null
+}
+
+const haversineDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+  const earthRadiusKm = 6371
+  const toRad = (value: number) => (value * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2
+
+  return earthRadiusKm * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 export async function GET(req: NextRequest) {
-  const lat = parseFloat(req.nextUrl.searchParams.get("lat") || "0");
-  const lon = parseFloat(req.nextUrl.searchParams.get("lon") || "0");
+  const lat = toNumber(req.nextUrl.searchParams.get('lat'))
+  const lon = toNumber(req.nextUrl.searchParams.get('lon'))
 
-  if (!lat || !lon) {
-    return NextResponse.json({ etaMinutes: 8 }); // default
+  if (lat === null || lon === null) {
+    return NextResponse.json({
+      etaMinutes: DEFAULT_ETA_MINUTES,
+      etaLabel: formatEtaDurationLabel(DEFAULT_ETA_MINUTES),
+      etaArrivalLabel: formatEtaArrivalLabel(DEFAULT_ETA_MINUTES),
+      distanceKm: null,
+      storeName: null,
+    })
   }
 
   try {
-    await connectDB();
+    const supabase = getSupabase()
+    const { data, error } = await supabase
+      .from('stores')
+      .select('id,name,lat,lng,base_eta_minutes')
+      .eq('is_active', true)
 
-    // Try to find nearest store with location
-    const mongoose = await import("mongoose");
-    const Store = mongoose.models.Store;
+    if (error) {
+      throw new Error(error.message)
+    }
 
-    if (Store) {
-      const stores = await Store.find({}).lean();
-      let minDistance = Infinity;
-      let baseEta = 15;
+    const stores = Array.isArray(data) ? (data as StoreRow[]) : []
+    let nearestDistanceKm = Number.POSITIVE_INFINITY
+    let nearestStore: StoreRow | null = null
 
-      for (const store of stores as Array<{ latitude?: number; longitude?: number; baseEtaMinutes?: number }>) {
-        if (store.latitude && store.longitude) {
-          const R = 6371;
-          const dLat = ((store.latitude - lat) * Math.PI) / 180;
-          const dLon = ((store.longitude - lon) * Math.PI) / 180;
-          const a =
-            Math.sin(dLat / 2) ** 2 +
-            Math.cos((lat * Math.PI) / 180) *
-              Math.cos((store.latitude * Math.PI) / 180) *
-              Math.sin(dLon / 2) ** 2;
-          const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    for (const store of stores) {
+      const storeLat = toNumber(store.lat)
+      const storeLng = toNumber(store.lng)
+      if (storeLat === null || storeLng === null) continue
 
-          if (dist < minDistance) {
-            minDistance = dist;
-            baseEta = store.baseEtaMinutes || 15;
-          }
-        }
-      }
-
-      if (minDistance < Infinity) {
-        const eta = estimateEtaQuick(minDistance, baseEta);
-        return NextResponse.json({ etaMinutes: eta, distanceKm: Math.round(minDistance * 10) / 10 });
+      const distanceKm = haversineDistanceKm(lat, lon, storeLat, storeLng)
+      if (distanceKm < nearestDistanceKm) {
+        nearestDistanceKm = distanceKm
+        nearestStore = store
       }
     }
 
-    // Fallback: return default ETA
-    return NextResponse.json({ etaMinutes: 8 });
+    if (!nearestStore || !Number.isFinite(nearestDistanceKm)) {
+      return NextResponse.json({
+        etaMinutes: DEFAULT_ETA_MINUTES,
+        etaLabel: formatEtaDurationLabel(DEFAULT_ETA_MINUTES),
+        etaArrivalLabel: formatEtaArrivalLabel(DEFAULT_ETA_MINUTES),
+        distanceKm: null,
+        storeName: null,
+      })
+    }
+
+    const baseEtaMinutes = Math.max(1, Math.round(toNumber(nearestStore.base_eta_minutes) ?? 15))
+    const etaMinutes = estimateEtaQuick(nearestDistanceKm, baseEtaMinutes)
+
+    return NextResponse.json({
+      etaMinutes,
+      etaLabel: formatEtaDurationLabel(etaMinutes),
+      etaArrivalLabel: formatEtaArrivalLabel(etaMinutes),
+      distanceKm: Math.round(nearestDistanceKm * 10) / 10,
+      storeName: nearestStore.name,
+    })
   } catch (error) {
-    console.error("[nearest-eta] Error:", error);
-    return NextResponse.json({ etaMinutes: 8 });
+    console.error('[nearest-eta] Error:', error)
+    return NextResponse.json({
+      etaMinutes: DEFAULT_ETA_MINUTES,
+      etaLabel: formatEtaDurationLabel(DEFAULT_ETA_MINUTES),
+      etaArrivalLabel: formatEtaArrivalLabel(DEFAULT_ETA_MINUTES),
+      distanceKm: null,
+      storeName: null,
+    })
   }
 }

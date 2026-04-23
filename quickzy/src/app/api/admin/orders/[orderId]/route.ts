@@ -1,9 +1,11 @@
-﻿import mongoose from 'mongoose'
+import mongoose from 'mongoose'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { auth } from '@/auth'
 import connectDB from '@/lib/db'
 import { createSellerEarningsForOrderIds } from '@/lib/marketplace/earnings'
+import { activateT2Hold, recordStripeEscrow } from '@/lib/stripe/escrow'
+import { isAdminOrAbove } from '@/lib/rbac'
 import Order from '@/models/order.model'
 
 const ALLOWED_STATUSES = [
@@ -23,7 +25,7 @@ const isAllowedStatus = (value: unknown): value is AllowedStatus =>
 export async function PATCH(request: NextRequest, context: { params: Promise<{ orderId: string }> }) {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     }
 
@@ -77,6 +79,28 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ o
 
     if (nextStatus === 'delivered' && order.isPaid) {
       await createSellerEarningsForOrderIds([orderId])
+
+      // ── Activate T+2 hold in escrow ledger ──
+      // For online payments: escrow was created at checkout, now starts T+2 countdown
+      await activateT2Hold(orderId).catch((err: unknown) =>
+        console.error(`[order-update] T2 hold activation failed for ${orderId}:`, err),
+      )
+    }
+
+    // ── COD orders: create escrow entry on delivery (payment happens at door) ──
+    if (nextStatus === 'delivered' && order.paymentMethod === 'cod') {
+      await recordStripeEscrow({
+        stripeSessionId: `COD_${orderId}_${Date.now()}`,
+        stripePaymentIntentId: undefined,
+        orderIds: [orderId],
+      }).catch((err: unknown) =>
+        console.error(`[order-update] COD escrow creation failed for ${orderId}:`, err),
+      )
+
+      // Immediately activate T+2 since COD is paid on delivery
+      await activateT2Hold(orderId).catch((err: unknown) =>
+        console.error(`[order-update] COD T2 hold failed for ${orderId}:`, err),
+      )
     }
 
     return NextResponse.json(order, { status: 200 })

@@ -6,9 +6,16 @@ import bcrypt from "bcryptjs"
 import Google from "next-auth/providers/google"
 import { redisGet, redisDel } from "./lib/redis"
 import { generateUniqueUsername, addUsernameToBloom } from "./lib/usernameService"
+import { normalizeRole, SUPERADMIN_EMAIL, ROLES } from "./lib/rbac"
 
-const normalizeRole = (role: unknown): string =>
-  role === "deliveryBoy" ? "deliveryboy" : typeof role === "string" ? role : "user"
+/**
+ * If the user's email matches the Super Admin email, auto-assign superadmin role.
+ * This runs on every login to ensure the SA account is always correct.
+ */
+function resolveRole(email: string | undefined | null, currentRole: unknown): string {
+  if (email?.toLowerCase().trim() === SUPERADMIN_EMAIL) return ROLES.SUPERADMIN
+  return normalizeRole(currentRole)
+}
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
@@ -55,11 +62,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           throw new Error("Incorrect password")
         }
 
+        const effectiveRole = resolveRole(user.email, user.role)
+        // Persist superadmin role to DB if it was auto-assigned
+        if (effectiveRole === ROLES.SUPERADMIN && user.role !== ROLES.SUPERADMIN) {
+          await User.updateOne({ _id: user._id }, { $set: { role: ROLES.SUPERADMIN } })
+        }
+
         return {
           id: user._id.toString(),
           email: user.email,
           name: user.name,
-          role: normalizeRole(user.role),
+          role: effectiveRole,
           username: user.username,
           authProvider: user.authProvider,
         }
@@ -115,11 +128,16 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           await user.save()
         }
 
+        const effectiveRole = resolveRole(user.email, user.role)
+        if (effectiveRole === ROLES.SUPERADMIN && user.role !== ROLES.SUPERADMIN) {
+          await User.updateOne({ _id: user._id }, { $set: { role: ROLES.SUPERADMIN } })
+        }
+
         return {
           id: user._id.toString(),
           email: user.email,
           name: user.name,
-          role: normalizeRole(user.role),
+          role: effectiveRole,
           username: user.username,
           authProvider: user.authProvider,
         }
@@ -156,9 +174,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             }
 
             user.id = dbUser._id.toString()
-            user.role = normalizeRole(dbUser.role)
+            user.role = resolveRole(user.email, dbUser.role)
             user.username = dbUser.username
             user.authProvider = dbUser.authProvider || "google"
+            // Persist superadmin role to DB if auto-assigned
+            if (user.role === ROLES.SUPERADMIN && dbUser.role !== ROLES.SUPERADMIN) {
+              await User.updateOne({ _id: dbUser._id }, { $set: { role: ROLES.SUPERADMIN } })
+            }
           } else {
             // New user via Google — create with auto-generated username
             const baseName = (user.name || user.email?.split("@")[0] || "user")
@@ -175,7 +197,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             await addUsernameToBloom(username)
 
             user.id = dbUser._id.toString()
-            user.role = normalizeRole(dbUser.role)
+            user.role = resolveRole(user.email, dbUser.role)
             user.username = username
             user.authProvider = "google"
           }
@@ -197,7 +219,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id
         token.name = user.name
         token.email = user.email
-        token.role = normalizeRole(user.role)
+        token.role = resolveRole(user.email, user.role)
         token.username = user.username
         token.authProvider = user.authProvider
       }
@@ -212,7 +234,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.id = token.id as string
         session.user.name = token.name as string
         session.user.email = token.email as string
-        session.user.role = normalizeRole(token.role) as string
+        session.user.role = resolveRole(token.email, token.role) as string
         session.user.username = token.username as string
         session.user.authProvider = token.authProvider as string
       }

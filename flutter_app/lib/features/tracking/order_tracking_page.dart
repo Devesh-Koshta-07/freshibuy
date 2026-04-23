@@ -226,7 +226,7 @@ class _OrderTrackingPageState extends ConsumerState<OrderTrackingPage> {
                                   child: CachedNetworkImage(
                                     imageUrl: item.image,
                                     fit: BoxFit.cover,
-                                    errorWidget: (context, _, __) => Container(
+                                    errorWidget: (context, _, _) => Container(
                                       color: Colors.white.withValues(alpha: 0.05),
                                       child: const Icon(Icons.image_not_supported_outlined),
                                     ),

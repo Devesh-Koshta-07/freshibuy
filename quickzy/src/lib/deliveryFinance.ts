@@ -6,8 +6,15 @@ export const DELIVERY_PAYOUT_WINDOWS = ['today', '7days', '30days', 'all'] as co
 
 export type DeliveryPayoutWindow = (typeof DELIVERY_PAYOUT_WINDOWS)[number]
 
+export const DELIVERY_PAYOUT_PREFERENCES = ['daily', 'weekly', 'monthly'] as const
+
+export type DeliveryPayoutPreference = (typeof DELIVERY_PAYOUT_PREFERENCES)[number]
+
 export const isDeliveryPayoutWindow = (value: unknown): value is DeliveryPayoutWindow =>
   typeof value === 'string' && (DELIVERY_PAYOUT_WINDOWS as readonly string[]).includes(value)
+
+export const isDeliveryPayoutPreference = (value: unknown): value is DeliveryPayoutPreference =>
+  typeof value === 'string' && (DELIVERY_PAYOUT_PREFERENCES as readonly string[]).includes(value)
 
 export const payoutCadenceFromWindow = (window: DeliveryPayoutWindow) => {
   switch (window) {
@@ -19,6 +26,28 @@ export const payoutCadenceFromWindow = (window: DeliveryPayoutWindow) => {
       return 'monthly' as const
     default:
       return 'all' as const
+  }
+}
+
+export const payoutWindowFromPreference = (preference: DeliveryPayoutPreference): DeliveryPayoutWindow => {
+  switch (preference) {
+    case 'daily':
+      return 'today'
+    case 'weekly':
+      return '7days'
+    case 'monthly':
+      return '30days'
+  }
+}
+
+export const deliveryPayoutPreferenceLabel = (preference: DeliveryPayoutPreference) => {
+  switch (preference) {
+    case 'daily':
+      return 'Daily'
+    case 'weekly':
+      return 'Weekly'
+    case 'monthly':
+      return 'Monthly'
   }
 }
 

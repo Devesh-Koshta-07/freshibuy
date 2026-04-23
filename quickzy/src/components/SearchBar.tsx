@@ -14,6 +14,8 @@ interface Suggestion {
   price: string
   unit: string
   category: string
+  slug?: string
+  isStore?: boolean
 }
 
 export default function SearchBar({
@@ -199,6 +201,27 @@ export default function SearchBar({
     }
   }
 
+  const removeRecentSearch = (term: string) => {
+    const updated = recentSearches.filter((entry) => entry.toLowerCase() !== term.toLowerCase())
+    setRecentSearches(updated)
+
+    try {
+      localStorage.setItem('freshiby-recent-searches', JSON.stringify(updated))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const clearRecentSearches = () => {
+    setRecentSearches([])
+
+    try {
+      localStorage.removeItem('freshiby-recent-searches')
+    } catch {
+      /* ignore */
+    }
+  }
+
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
     handleQuerySearch(query)
@@ -218,7 +241,11 @@ export default function SearchBar({
     saveSearch(suggestion.name)
     setIsOpen(false)
     setQuery(suggestion.name)
-    router.push(`/search?q=${encodeURIComponent(suggestion.name)}`)
+    if (suggestion.isStore && suggestion.slug) {
+      router.push(suggestion.slug)
+    } else {
+      router.push(`/search?q=${encodeURIComponent(suggestion.name)}`)
+    }
     onClose?.()
   }
 
@@ -239,13 +266,14 @@ export default function SearchBar({
     <div ref={containerRef} className={`relative ${className}`}>
       <form
         onSubmit={handleSubmit}
-        className="group flex h-14 items-center rounded-[30px] border border-white/10 bg-[#162132]/94 px-5 shadow-[0_26px_60px_-34px_rgba(3,7,18,0.88),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-2xl transition-all duration-300 focus-within:-translate-y-0.5 focus-within:border-orange-300/70 focus-within:shadow-[0_30px_70px_-34px_rgba(255,132,0,0.42),0_18px_48px_-34px_rgba(0,0,0,0.85)]"
+        className="group flex h-14 items-center rounded-full border border-white/12 bg-[rgba(15,26,15,0.86)] px-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_18px_36px_rgba(0,0,0,0.26)] backdrop-blur-xl transition-all duration-300 focus-within:-translate-y-0.5 focus-within:border-[#22C55E]/50 focus-within:shadow-[0_24px_44px_rgba(0,0,0,0.32)]"
       >
-        <Search className="mr-3 h-6 w-6 shrink-0 text-white/42 transition-colors group-focus-within:text-orange-300" />
+        <Search className="mr-3 h-5 w-5 shrink-0 text-[var(--freshiby-text-soft)] transition-colors group-focus-within:text-[#4ADE80]" />
         <input
           ref={inputRef}
           type="text"
           value={query}
+          readOnly={navigateOnFocus}
           onChange={(event) => handleChange(event.target.value)}
           onFocus={() => {
             handleFocusOrClick()
@@ -255,7 +283,9 @@ export default function SearchBar({
           }}
           onClick={navigateOnFocus ? handleFocusOrClick : undefined}
           placeholder="Search for groceries, brands..."
-          className="w-full bg-transparent text-[0.98rem] font-medium text-white/92 outline-none placeholder:text-white/35"
+          className={`w-full bg-transparent text-[0.98rem] font-medium text-[var(--freshiby-text)] outline-none placeholder:text-[var(--freshiby-text-soft)] ${
+            navigateOnFocus ? 'cursor-pointer' : ''
+          }`}
           autoComplete="off"
         />
         {query ? (
@@ -267,17 +297,18 @@ export default function SearchBar({
               setDidYouMean(null)
               inputRef.current?.focus()
             }}
-            className="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-white/42 transition hover:border-white/18 hover:bg-white/[0.08] hover:text-white/72"
+            className="ml-2 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/6 text-[var(--freshiby-text-soft)] transition hover:border-white/18 hover:bg-white/10 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
         ) : null}
       </form>
 
-      <AnimatePresence>
-        {showDropdown && dropdownStyle && typeof document !== 'undefined'
-          ? createPortal(
-              <motion.div
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <AnimatePresence>
+              {showDropdown && dropdownStyle && (
+                <motion.div
                 ref={dropdownRef}
                 initial={{ opacity: 0, y: -8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -290,14 +321,14 @@ export default function SearchBar({
                   {trimmedQuery.length > 0 ? (
                     <button
                       onClick={() => handleQuerySearch(trimmedQuery)}
-                      className="flex w-full items-start gap-3 rounded-[22px] border border-orange-300/16 bg-[linear-gradient(135deg,rgba(255,144,0,0.14),rgba(255,144,0,0.06))] px-4 py-3 text-left transition hover:border-orange-300/28 hover:bg-[linear-gradient(135deg,rgba(255,144,0,0.2),rgba(255,144,0,0.08))]"
+                      className="flex w-full items-start gap-3 rounded-[22px] border border-[rgba(245,114,10,0.18)] bg-[linear-gradient(135deg,rgba(245,114,10,0.12),rgba(245,114,10,0.04))] px-4 py-3 text-left transition hover:border-[rgba(245,114,10,0.32)] hover:bg-[linear-gradient(135deg,rgba(245,114,10,0.18),rgba(245,114,10,0.08))]"
                     >
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-orange-200/14 bg-white/[0.05] text-orange-200 shadow-[0_18px_30px_-24px_rgba(255,132,0,0.6)]">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[rgba(245,114,10,0.18)] bg-white/8 text-[var(--freshiby-accent)] shadow-[0_14px_26px_rgba(245,114,10,0.12)]">
                         <Search className="h-4 w-4" />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-white">Search for \"{trimmedQuery}\"</div>
-                        <div className="mt-1 text-xs text-white/55">Products, brands, and typo-tolerant matches.</div>
+                        <div className="text-sm font-semibold text-white">Search for &quot;{trimmedQuery}&quot;</div>
+                        <div className="mt-1 text-xs text-[var(--freshiby-text-muted)]">Products, brands, and typo-tolerant matches.</div>
                       </div>
                     </button>
                   ) : null}
@@ -305,63 +336,93 @@ export default function SearchBar({
                   {didYouMean && didYouMean !== trimmedQuery ? (
                     <button
                       onClick={() => handleQuerySearch(didYouMean)}
-                      className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-emerald-300/14 bg-emerald-400/8 px-4 py-3 text-left text-sm text-emerald-100 transition hover:bg-emerald-400/12"
+                      className="flex w-full items-center justify-between gap-3 rounded-[20px] border border-[rgba(34,197,94,0.16)] bg-[rgba(34,197,94,0.1)] px-4 py-3 text-left text-sm text-white transition hover:bg-[rgba(34,197,94,0.14)]"
                     >
                       <span>Did you mean <span className="font-semibold">{didYouMean}</span>?</span>
-                      <TrendingUp className="h-4 w-4 shrink-0 text-emerald-200/70" />
+                      <TrendingUp className="h-4 w-4 shrink-0 text-[#4ADE80]" />
                     </button>
                   ) : null}
 
                   {trimmedQuery.length === 0 && recentSearches.length > 0 ? (
-                    <div className="rounded-[22px] border border-white/8 bg-white/[0.04] px-4 py-3">
-                      <div className="mb-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-white/38">
-                        <Clock className="h-3.5 w-3.5" />
-                        Recent searches
+                    <div className="rounded-[22px] border border-[var(--freshiby-border)] bg-white/6 px-4 py-3">
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-[var(--freshiby-text-soft)]">
+                          <Clock className="h-3.5 w-3.5" />
+                          Recent searches
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => clearRecentSearches()}
+                          className="rounded-full px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)] transition hover:bg-white/8 hover:text-white"
+                        >
+                          Clear
+                        </button>
                       </div>
                       <div className="space-y-1.5">
                         {recentSearches.map((term, index) => (
-                          <button
+                          <div
                             key={`${term}-${index}`}
-                            onClick={() => handleRecentClick(term)}
-                            className="flex w-full items-center gap-3 rounded-[16px] px-3 py-2.5 text-left transition hover:bg-white/[0.06]"
+                            className="flex items-center gap-2 rounded-[16px] px-3 py-1.5 transition hover:bg-white/8"
                           >
-                            <TrendingUp className="h-4 w-4 text-white/28" />
-                            <span className="text-sm text-white/78">{term}</span>
-                          </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRecentClick(term)}
+                              className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] py-1 text-left"
+                            >
+                              <TrendingUp className="h-4 w-4 shrink-0 text-[var(--freshiby-text-soft)]" />
+                              <span className="truncate text-sm text-white">{term}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeRecentSearch(term)}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[var(--freshiby-text-soft)] transition hover:bg-white/10 hover:text-white"
+                              aria-label={`Remove ${term} from recent searches`}
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
                         ))}
                       </div>
                     </div>
                   ) : null}
 
                   {suggestions.length > 0 ? (
-                    <div className="rounded-[22px] border border-white/8 bg-white/[0.04] py-2">
-                      <div className="px-4 pb-2 pt-1 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-white/34">
+                    <div className="rounded-[22px] border border-[var(--freshiby-border)] bg-white/6 py-2">
+                      <div className="px-4 pb-2 pt-1 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-[var(--freshiby-text-soft)]">
                         Suggestions
                       </div>
                       {suggestions.map((item) => (
                         <button
                           key={item.id}
                           onClick={() => handleSuggestionClick(item)}
-                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.06]"
+                          className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/8"
                         >
-                          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[16px] border border-white/8 bg-[#0d1320]">
-                            <Image src={item.image} alt={item.name} fill className="object-contain p-1.5" sizes="44px" />
+                          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[16px] border border-[var(--freshiby-border)] bg-white/10">
+                            {item.image ? (
+                              <Image src={item.image} alt={item.name} fill className="object-cover p-0" sizes="44px" />
+                            ) : (
+                              <div className="h-full w-full bg-gradient-to-br from-[#22C55E]/18 to-[#1E3A2A]" />
+                            )}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold text-white/88">{item.name}</div>
-                            <div className="mt-1 text-xs text-white/45">
-                              Rs. {item.price} / {item.unit} / {item.category}
-                            </div>
+                            <div className="truncate text-sm font-semibold text-white">{item.name}</div>
+                            {item.isStore ? (
+                              <div className="mt-1 text-xs text-[#22C55E] font-medium">Store Profile</div>
+                            ) : (
+                              <div className="mt-1 text-xs text-[var(--freshiby-text-muted)]">
+                                Rs. {item.price} / {item.unit} / {item.category}
+                              </div>
+                            )}
                           </div>
-                          <Search className="h-3.5 w-3.5 shrink-0 text-white/24" />
+                          <TrendingUp className="h-3.5 w-3.5 shrink-0 text-white/20" />
                         </button>
                       ))}
                     </div>
                   ) : null}
 
                   {!loading && trimmedQuery.length > 0 && suggestions.length === 0 && filteredRecentSearches.length > 0 ? (
-                    <div className="rounded-[22px] border border-white/8 bg-white/[0.04] px-4 py-3">
-                      <div className="mb-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-white/38">
+                    <div className="rounded-[22px] border border-[var(--freshiby-border)] bg-white/6 px-4 py-3">
+                      <div className="mb-3 flex items-center gap-2 text-[0.7rem] font-semibold uppercase tracking-[0.24em] text-[var(--freshiby-text-soft)]">
                         <Clock className="h-3.5 w-3.5" />
                         Recent matches
                       </div>
@@ -369,32 +430,33 @@ export default function SearchBar({
                         <button
                           key={`${term}-${index}`}
                           onClick={() => handleRecentClick(term)}
-                          className="flex w-full items-center gap-3 rounded-[16px] px-3 py-2.5 text-left transition hover:bg-white/[0.06]"
+                          className="flex w-full items-center gap-3 rounded-[16px] px-3 py-2.5 text-left transition hover:bg-white/8"
                         >
-                          <TrendingUp className="h-4 w-4 text-white/28" />
-                          <span className="text-sm text-white/78">{term}</span>
+                          <TrendingUp className="h-4 w-4 text-[var(--freshiby-text-soft)]" />
+                          <span className="text-sm text-white">{term}</span>
                         </button>
                       ))}
                     </div>
                   ) : null}
 
                   {loading ? (
-                    <div className="rounded-[22px] border border-white/8 bg-white/[0.04] px-4 py-8 text-center text-sm text-white/48">
+                    <div className="rounded-[22px] border border-[var(--freshiby-border)] bg-white/6 px-4 py-8 text-center text-sm text-[var(--freshiby-text-muted)]">
                       Loading suggestions...
                     </div>
                   ) : null}
 
                   {!loading && trimmedQuery.length > 0 && suggestions.length === 0 && filteredRecentSearches.length === 0 ? (
-                    <div className="rounded-[22px] border border-white/8 bg-white/[0.04] px-4 py-8 text-center text-sm text-white/48">
+                    <div className="rounded-[22px] border border-[var(--freshiby-border)] bg-white/6 px-4 py-8 text-center text-sm text-[var(--freshiby-text-muted)]">
                       No quick suggestions yet. Press enter to search the full catalog.
                     </div>
                   ) : null}
                 </div>
-              </motion.div>,
-              document.body,
-            )
-          : null}
-      </AnimatePresence>
+                </motion.div>
+              )}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

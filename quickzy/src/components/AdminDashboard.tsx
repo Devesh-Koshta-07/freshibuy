@@ -164,7 +164,7 @@ function AdminDashboard({ activeSection }: { activeSection: string }) {
             </div>
           </Link>
 
-          <Link href="/admin/seller-requests" className={cardBase}>
+          <Link href="/admin/listings" className={cardBase}>
             <div
               className={[
                 cardOverlay,
@@ -176,19 +176,19 @@ function AdminDashboard({ activeSection }: { activeSection: string }) {
                 <Handshake className="h-5 w-5" />
               </div>
               <h2 className="mt-5 text-lg font-extrabold tracking-[-0.02em] text-[#052614] dark:text-white">
-                Seller Requests
+                Listing Queue
               </h2>
               <p className="mt-2 text-sm leading-7 text-[#335044] dark:text-white/60">
-                Approve or reject independent seller listings and negotiate commission.
+                Submit fresh products through the current listing workflow and follow moderation-ready inventory.
               </p>
               <div className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-white/55 bg-white/60 px-5 py-2.5 text-sm font-semibold text-[#0c2c1b] shadow-sm backdrop-blur transition hover:bg-emerald-100/60 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-emerald-400/10">
-                Review
+                Open
                 <span aria-hidden>{'\u2192'}</span>
               </div>
             </div>
           </Link>
 
-          <Link href="/admin/moderation/seller-requests" className={cardBase}>
+          <Link href="/moderator" className={cardBase}>
             <div
               className={[
                 cardOverlay,
@@ -203,7 +203,7 @@ function AdminDashboard({ activeSection }: { activeSection: string }) {
                 Marketplace Moderation
               </h2>
               <p className="mt-2 text-sm leading-7 text-[#335044] dark:text-white/60">
-                Flag suspicious requests, suspend sellers, and adjust platform fee.
+                Jump into the moderator console for approvals, reports, and platform trust controls.
               </p>
               <div className="mt-6 inline-flex items-center gap-2 rounded-2xl border border-white/55 bg-white/60 px-5 py-2.5 text-sm font-semibold text-[#0c2c1b] shadow-sm backdrop-blur transition hover:bg-emerald-100/60 dark:border-white/10 dark:bg-white/5 dark:text-white dark:hover:bg-emerald-400/10">
                 Open

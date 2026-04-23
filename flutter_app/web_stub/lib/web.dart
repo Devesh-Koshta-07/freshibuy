@@ -3,7 +3,7 @@
 // analyzer/compiler won't error when web-only packages are present in the
 // dependency graph during desktop builds.
 
-library web;
+library;
 
 import 'dart:async';
 

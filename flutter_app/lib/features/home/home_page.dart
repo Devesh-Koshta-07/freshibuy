@@ -568,7 +568,7 @@ class ProductDetailPage extends ConsumerWidget {
                     imageUrl: imageUrl,
                     fit: BoxFit.cover,
                     placeholder: (context, _) => const Center(child: CircularProgressIndicator()),
-                    errorWidget: (context, _, __) => Container(
+                    errorWidget: (context, _, _) => Container(
                       color: Colors.white.withValues(alpha: 0.05),
                       child: const Icon(Icons.broken_image_outlined, size: 48),
                     ),
@@ -700,7 +700,7 @@ class _ProductCard extends StatelessWidget {
                         imageUrl: imageUrl,
                         fit: BoxFit.cover,
                         placeholder: (context, _) => const Center(child: CircularProgressIndicator()),
-                        errorWidget: (context, _, __) => Container(
+                        errorWidget: (context, _, _) => Container(
                           color: Colors.white.withValues(alpha: 0.04),
                           child: const Icon(Icons.broken_image_outlined),
                         ),

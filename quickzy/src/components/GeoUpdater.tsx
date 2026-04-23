@@ -3,6 +3,7 @@
 import { useEffect } from 'react'
 
 import { getSocket, isSocketServerLikelyReachableFromCurrentPage } from '@/lib/socket'
+import type { Role } from '@/lib/rbac'
 
 const MAX_LOCATION_ACCURACY_METERS = 350
 const DELIVERY_MIN_LOCATION_EMIT_INTERVAL_MS = 1200
@@ -22,7 +23,7 @@ const haversineMeters = (from: { latitude: number; longitude: number }, to: { la
   return earthRadiusMeters * c
 }
 
-function GeoUpdater({ userId, role }: { userId: string; role?: 'user' | 'deliveryboy' | 'admin' }) {
+function GeoUpdater({ userId, role }: { userId: string; role?: Role }) {
   useEffect(() => {
     if (!userId || !isSocketServerLikelyReachableFromCurrentPage()) return
 

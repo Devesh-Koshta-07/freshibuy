@@ -81,7 +81,7 @@ class CartPage extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
           sliver: SliverList.separated(
             itemCount: cartItems.length + 1,
-            separatorBuilder: (_, __) => const SizedBox(height: 14),
+            separatorBuilder: (_, _) => const SizedBox(height: 14),
             itemBuilder: (context, index) {
               if (index == cartItems.length) {
                 return Container(
@@ -141,7 +141,7 @@ class CartPage extends ConsumerWidget {
                             ? CachedNetworkImage(
                                 imageUrl: imageUrl,
                                 fit: BoxFit.cover,
-                                errorWidget: (context, _, __) => Container(
+                                errorWidget: (context, _, _) => Container(
                                   color: Colors.white.withValues(alpha: 0.05),
                                   child: const Icon(Icons.image_not_supported_outlined),
                                 ),

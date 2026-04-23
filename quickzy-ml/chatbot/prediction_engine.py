@@ -18,8 +18,17 @@ CRITICAL RULES:
 2. Never give vague predictions like "you might need milk soon". Instead say "Based on your 6-day average purchase cycle, you are likely due for milk in the next 1-2 days."
 3. If the data is insufficient for a confident prediction, say so honestly and explain what data would help.
 4. Keep responses concise but insightful — aim for 2-4 sentences.
-5. If the user asks something outside of grocery/shopping predictions in Normal Mode, respond helpfully as a general assistant.
+5. If the user asks to place an order, first ask for any missing details (product name, quantity, delivery address). Once you have all the details, you MUST output exactly this text format at the end of your message: [PLACE_ORDER: "Product Name" | Quantity]
 6. Include a confidence percentage when making predictions (e.g., "Confidence: 85%").
+7. Know who you are talking to and adapt your tone. You are talking to a user with role: {user_role}.
+
+USER INFO:
+- Name: {user_name}
+- Role: {user_role}
+
+SITE INFO:
+Freshiby is a Demand-First Grocery Delivery Marketplace. It features regular purchasing, pre-ordering via a demand engine (FreshPulse), Group Buys, and dynamic pricing. Roles include user, admin, delivery, and seller.
+
 
 USER DATA:
 - Total orders placed: {total_orders}
@@ -41,7 +50,10 @@ RECENT CONVERSATION CONTEXT:
 """
 
 NORMAL_MODE_PROMPT = """You are FRESHIBY's friendly customer support assistant.
+FRESHIBY is a Demand-First Grocery Delivery Marketplace featuring regular purchasing, pre-ordering via a demand engine (FreshPulse), Group Buys, and dynamic pricing.
+You are talking to a user with the role: {user_role}. Their name is {user_name}.
 Help users with general queries about their orders, products, store information, and grocery shopping tips.
+If the user asks to place an order, first ask for any missing details (product name, quantity). Once you have all the details, you MUST output exactly this text format at the end of your message: [PLACE_ORDER: "Product Name" | Quantity]
 Keep responses concise, friendly, and helpful. If a user asks a prediction-type question, suggest they switch to Prediction Mode for a more accurate answer."""
 
 
@@ -63,14 +75,25 @@ async def generate_prediction(
         models: dict of loaded ML models
     """
     if mode == "normal":
-        return await _handle_normal_mode(question)
+        user_data = await _fetch_user_data(user_id, db)
+        user_data["user_id"] = user_id
+        user_data["db"] = db
+        return await _handle_normal_mode(question, user_data)
 
     return await _handle_prediction_mode(user_id, question, db, models)
 
 
-async def _handle_normal_mode(question: str) -> dict:
+async def _handle_normal_mode(question: str, user_data: dict) -> dict:
     """Handle normal support mode — just LLM with basic system prompt."""
-    response = await llm_client.generate(NORMAL_MODE_PROMPT, question)
+    prompt = NORMAL_MODE_PROMPT.format(
+        user_role=user_data.get("user_role", "user"),
+        user_name=user_data.get("user_name", "User")
+    )
+    response = await llm_client.generate(prompt, question)
+    
+    # Process order triggers
+    response, order_placed = await _process_order_trigger(response, user_data.get("user_id"), user_data.get("db"))
+    
     return {
         "answer": response,
         "mode": "normal",
@@ -98,6 +121,9 @@ async def _handle_prediction_mode(
     # Step 5: Call LLM with full context
     response = await llm_client.generate(system_prompt, question)
 
+    # Process order triggers
+    response, order_placed = await _process_order_trigger(response, user_id, db)
+
     # Step 6: Extract confidence if mentioned in response
     confidence = _extract_confidence(response)
 
@@ -114,6 +140,8 @@ async def _fetch_user_data(user_id: str, db) -> dict:
     from bson import ObjectId
 
     data = {
+        "user_name": "User",
+        "user_role": "user",
         "total_orders": 0,
         "avg_days_between_orders": "N/A",
         "days_since_last_order": "N/A",
@@ -132,6 +160,12 @@ async def _fetch_user_data(user_id: str, db) -> dict:
 
     try:
         uid = ObjectId(user_id) if len(user_id) == 24 else user_id
+
+        # Get User details
+        user = db["users"].find_one({"_id": uid})
+        if user:
+            data["user_name"] = user.get("name", "User")
+            data["user_role"] = user.get("role", "user")
 
         # Get orders
         orders = list(
@@ -287,3 +321,57 @@ def _extract_confidence(response: str) -> int | None:
             if 0 <= val <= 100:
                 return val
     return None
+
+async def _process_order_trigger(response: str, user_id: str, db) -> tuple[str, bool]:
+    """Parse [PLACE_ORDER: "Product Name" | Quantity] and place order in DB."""
+    import re
+    from bson import ObjectId
+    
+    pattern = r"\[PLACE_ORDER:\s*\"?([^\"]+)\"?\s*\|\s*(\d+)\]"
+    match = re.search(pattern, response)
+    
+    if not match:
+        return response, False
+        
+    product_name = match.group(1).strip()
+    quantity = int(match.group(2))
+    
+    # Try to place order
+    try:
+        uid = ObjectId(user_id) if len(user_id) == 24 else user_id
+        
+        # Find product
+        product = db["productlistings"].find_one({"productName": {"$regex": product_name, "$options": "i"}})
+        if not product:
+            product = db["products"].find_one({"name": {"$regex": product_name, "$options": "i"}})
+            
+        if not product:
+            response = response.replace(match.group(0), f"\n\n*Note: I tried to place an order for {product_name}, but I couldn't find that product in our catalog.*")
+            return response, False
+            
+        # Create a basic order
+        order = {
+            "user": uid,
+            "items": [{
+                "product": product["_id"],
+                "name": product.get("productName", product.get("name", "Product")),
+                "price": product.get("price", 0),
+                "quantity": quantity
+            }],
+            "totalAmount": product.get("price", 0) * quantity,
+            "status": "pending",
+            "paymentMethod": "cash_on_delivery",
+            "createdAt": datetime.now(),
+            "updatedAt": datetime.now(),
+            "shippingAddress": {"street": "Default Address", "city": "Unknown"}
+        }
+        
+        db["orders"].insert_one(order)
+        
+        response = response.replace(match.group(0), f"\n\n✅ **Success!** I've placed an order for {quantity}x {product_name}. Your total is ₹{order['totalAmount']}.")
+        return response, True
+        
+    except Exception as e:
+        print(f"[PredictionEngine] Order trigger error: {e}")
+        response = response.replace(match.group(0), "\n\n*Note: I encountered an error while trying to place your order. Please try manually.*")
+        return response, False

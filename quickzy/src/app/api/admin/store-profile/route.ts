@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import uploadOnCloudinary from "@/lib/cloudinary";
 import connectDB from "@/lib/db";
 import { emitAdminSidebarRefresh } from "@/lib/emitEventHandler";
+import { isAdminOrAbove } from "@/lib/rbac";
 import User from "@/models/user.model";
 
 const asNumber = (value: unknown) => {
@@ -16,7 +17,7 @@ export async function GET() {
     await connectDB();
     const session = await auth();
 
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 
@@ -43,7 +44,13 @@ export async function GET() {
           name: typeof storeProfile.name === "string" && storeProfile.name.trim() ? storeProfile.name : fallbackName,
           logo:
             typeof storeProfile.logo === "string" && storeProfile.logo.trim() ? storeProfile.logo : fallbackLogo,
+          banner: typeof storeProfile.banner === "string" ? storeProfile.banner : undefined,
           address: typeof storeProfile.address === "string" ? storeProfile.address : "",
+          about: typeof storeProfile.about === "string" ? storeProfile.about : "",
+          phone: typeof storeProfile.phone === "string" ? storeProfile.phone : "",
+          email: typeof storeProfile.email === "string" ? storeProfile.email : "",
+          businessHours: typeof storeProfile.businessHours === "string" ? storeProfile.businessHours : "",
+          website: typeof storeProfile.website === "string" ? storeProfile.website : "",
           latitude: typeof storeProfile.latitude === "number" ? storeProfile.latitude : undefined,
           longitude: typeof storeProfile.longitude === "number" ? storeProfile.longitude : undefined,
           radiusKm: typeof storeProfile.radiusKm === "number" ? storeProfile.radiusKm : 10,
@@ -61,7 +68,7 @@ export async function PATCH(request: NextRequest) {
     await connectDB();
     const session = await auth();
 
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 
@@ -78,6 +85,12 @@ export async function PATCH(request: NextRequest) {
           longitude?: unknown;
           radiusKm?: unknown;
           logo?: unknown;
+          banner?: unknown;
+          about?: unknown;
+          phone?: unknown;
+          email?: unknown;
+          businessHours?: unknown;
+          website?: unknown;
         }
       | null;
 
@@ -98,8 +111,32 @@ export async function PATCH(request: NextRequest) {
       update["storeProfile.address"] = body.address.trim();
     }
 
+    if (typeof body.about === "string") {
+      update["storeProfile.about"] = body.about.trim();
+    }
+
+    if (typeof body.phone === "string") {
+      update["storeProfile.phone"] = body.phone.trim();
+    }
+
+    if (typeof body.email === "string") {
+      update["storeProfile.email"] = body.email.trim();
+    }
+
+    if (typeof body.businessHours === "string") {
+      update["storeProfile.businessHours"] = body.businessHours.trim();
+    }
+
+    if (typeof body.website === "string") {
+      update["storeProfile.website"] = body.website.trim();
+    }
+
     if (typeof body.logo === "string") {
       update["storeProfile.logo"] = body.logo.trim();
+    }
+
+    if (typeof body.banner === "string") {
+      update["storeProfile.banner"] = body.banner.trim();
     }
 
     if (body.latitude !== undefined) {
@@ -153,7 +190,7 @@ export async function POST(request: NextRequest) {
     await connectDB();
     const session = await auth();
 
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 

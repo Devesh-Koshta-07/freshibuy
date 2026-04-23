@@ -10,6 +10,7 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import connectDB from "@/lib/db";
+import { DELIVERY_PAYOUT_PREFERENCES } from "@/lib/deliveryFinance";
 import { finalizeApiResponse } from "@/lib/performance/api";
 import User from "@/models/user.model";
 
@@ -29,8 +30,11 @@ const updateProfileSchema = z.object({
     .trim()
     .regex(/^[+]?[0-9\s-]{7,15}$/, "Invalid phone number format")
     .optional(),
-}).refine((data) => data.name !== undefined || data.mobile !== undefined, {
-  message: "At least one field (name or mobile) must be provided",
+  deliveryPayoutPreference: z
+    .enum(DELIVERY_PAYOUT_PREFERENCES)
+    .optional(),
+}).refine((data) => data.name !== undefined || data.mobile !== undefined || data.deliveryPayoutPreference !== undefined, {
+  message: "At least one field must be provided",
 });
 
 // ── GET handler ──
@@ -53,7 +57,7 @@ export async function GET() {
     await connectDB();
 
     const user = await User.findById(userId)
-      .select("name email mobile image role createdAt")
+      .select("name email mobile image role createdAt deliveryPayoutPreference")
       .lean();
 
     if (!user) {
@@ -72,6 +76,8 @@ export async function GET() {
         mobile: user.mobile ?? null,
         image: user.image ?? null,
         role: user.role,
+        deliveryPayoutPreference:
+          typeof user.deliveryPayoutPreference === "string" ? user.deliveryPayoutPreference : "weekly",
         createdAt: user.createdAt,
       }),
       ROUTE_NAME,
@@ -128,6 +134,16 @@ export async function PUT(request: NextRequest) {
     const update: Record<string, unknown> = {};
     if (parsed.data.name !== undefined) update.name = parsed.data.name;
     if (parsed.data.mobile !== undefined) update.mobile = parsed.data.mobile;
+    if (parsed.data.deliveryPayoutPreference !== undefined) {
+      if (session?.user?.role !== "deliveryboy" && session?.user?.role !== "deliveryBoy") {
+        return finalizeApiResponse(
+          NextResponse.json({ message: "Only delivery partners can update payout preference" }, { status: 403 }),
+          ROUTE_NAME,
+          startTime,
+        );
+      }
+      update.deliveryPayoutPreference = parsed.data.deliveryPayoutPreference;
+    }
 
     await connectDB();
 
@@ -136,7 +152,7 @@ export async function PUT(request: NextRequest) {
       { $set: update },
       { new: true, runValidators: true },
     )
-      .select("name email mobile image role createdAt")
+      .select("name email mobile image role createdAt deliveryPayoutPreference")
       .lean();
 
     if (!user) {
@@ -155,6 +171,8 @@ export async function PUT(request: NextRequest) {
         mobile: user.mobile ?? null,
         image: user.image ?? null,
         role: user.role,
+        deliveryPayoutPreference:
+          typeof user.deliveryPayoutPreference === "string" ? user.deliveryPayoutPreference : "weekly",
         createdAt: user.createdAt,
       }),
       ROUTE_NAME,

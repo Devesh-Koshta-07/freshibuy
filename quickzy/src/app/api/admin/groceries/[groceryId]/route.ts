@@ -6,6 +6,7 @@ import connectDB from "@/lib/db";
 import { emitAdminSidebarRefresh } from "@/lib/emitEventHandler";
 import { PRODUCT_HIGHLIGHT_OPTIONS } from "@/lib/marketplace/constants";
 import { invalidateAllProductCaches } from "@/lib/productCache";
+import { isAdminOrAbove } from "@/lib/rbac";
 import Grocery from "@/models/grocery.model";
 
 const asNumber = (value: unknown) => {
@@ -16,7 +17,7 @@ const asNumber = (value: unknown) => {
 export async function PATCH(request: NextRequest, context: { params: Promise<{ groceryId: string }> }) {
   try {
     const session = await auth();
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 
@@ -151,7 +152,7 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ g
 export async function DELETE(request: NextRequest, context: { params: Promise<{ groceryId: string }> }) {
   try {
     const session = await auth();
-    if (session?.user?.role !== "admin") {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ message: "Unauthorized access" }, { status: 403 });
     }
 

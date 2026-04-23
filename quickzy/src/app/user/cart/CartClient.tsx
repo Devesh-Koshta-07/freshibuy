@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import React, { useMemo } from 'react'
 import Link from 'next/link'
@@ -10,6 +10,7 @@ import { useDispatch, useSelector } from 'react-redux'
 
 import Nav from '@/components/Nav'
 import RecommendationCarousel from '@/components/RecommendationCarousel'
+import CartSuggestions from '@/components/CartSuggestions'
 import { decreaseQuantity, getCartLineCount, increaseQuantity, removeFromCart } from '@/redux/cartSlice'
 import type { AppDispatch, RootState } from '@/redux/store'
 import type { IUser } from '@/redux/userSlice'
@@ -174,7 +175,7 @@ export default function CartClient({ user }: { user: IUser }) {
   }
 
   const glassCard =
-    'relative overflow-hidden rounded-[2.25rem] border border-white/70 bg-white/60 shadow-[0_36px_90px_-56px_rgba(7,26,19,0.5)] backdrop-blur-xl dark:border-white/10 dark:bg-white/5'
+    'relative overflow-hidden rounded-[2.25rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] shadow-[0_36px_90px_-56px_rgba(0,0,0,0.52)] backdrop-blur-xl'
 
   return (
     <div className="freshiby-luxe-page relative">
@@ -217,16 +218,16 @@ export default function CartClient({ user }: { user: IUser }) {
         >
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/55 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-emerald-800 shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3E635] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f9f7] dark:border-white/10 dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/10 dark:focus-visible:ring-offset-[#0b1110]"
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/10 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1110]"
           >
             <ArrowLeft className="h-4 w-4" />
             Back to dashboard
           </Link>
 
-          <h1 className="mt-7 text-4xl font-extrabold tracking-[-0.04em] text-[#0F3D2E] sm:text-5xl dark:text-white">
+          <h1 className="mt-7 text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">
             Shopping Cart
           </h1>
-          <p className="mt-3 text-sm leading-7 text-[#496154] sm:text-base dark:text-white/60">
+          <p className="mt-3 text-sm leading-7 text-[var(--freshiby-text-muted)] sm:text-base">
             Review your groceries before checkout
           </p>
 
@@ -248,7 +249,7 @@ export default function CartClient({ user }: { user: IUser }) {
                     <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
                   )}
 
-                  <p className="text-sm font-semibold text-[#0F3D2E] dark:text-white">
+                  <p className="text-sm font-semibold text-white">
                     {isMultiStore
                       ? `Multi-store cart: checkout will create ${derived.storeCount} store orders.`
                       : remainingForFreeDelivery > 0
@@ -256,20 +257,20 @@ export default function CartClient({ user }: { user: IUser }) {
                         : 'You unlocked FREE delivery!'}
                   </p>
                 </div>
-                <span className="rounded-full border border-white/55 bg-white/55 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#335044] backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-white/70">
+                <span className="rounded-full border border-white/10 bg-white/6 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-white/78 backdrop-blur">
                   {isMultiStore ? 'Per-store free at ' : 'Free at '}
                   {money(FREE_DELIVERY_THRESHOLD)}
                 </span>
               </div>
 
               {isMultiStore ? (
-                <p className="text-xs text-[#6b8176] dark:text-white/45">
+                <p className="text-xs text-[var(--freshiby-text-soft)]">
                   Delivery fee is calculated per store subtotal after discounts.
                 </p>
               ) : (
-                <div className="h-2.5 w-full overflow-hidden rounded-full bg-black/5 ring-1 ring-black/5 dark:bg-white/10 dark:ring-white/10">
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/8 ring-1 ring-white/8">
                   <motion.div
-                    className="h-full rounded-full bg-gradient-to-r from-[#A3E635] via-[#2ecc71] to-[#27ae60]"
+                    className="h-full rounded-full bg-gradient-to-r from-[#22C55E] via-[#4ADE80] to-[#16A34A]"
                     initial={false}
                     animate={{ width: `${deliveryProgress}%` }}
                     transition={{ duration: reduceMotion ? 0 : 0.9, ease: [0.22, 1, 0.36, 1] }}
@@ -292,15 +293,15 @@ export default function CartClient({ user }: { user: IUser }) {
               />
               <div className="relative mx-auto flex max-w-md flex-col items-center">
                 <BasketIllustration floating={!reduceMotion} />
-                <h2 className="mt-6 text-2xl font-bold tracking-[-0.03em] text-[#0F3D2E] dark:text-white">
+                <h2 className="mt-6 text-2xl font-bold tracking-[-0.03em] text-white">
                   Your cart is empty
                 </h2>
-                <p className="mt-2 text-sm leading-7 text-[#4b6357] dark:text-white/60">
+                <p className="mt-2 text-sm leading-7 text-[var(--freshiby-text-muted)]">
                   Start adding fresh groceries!
                 </p>
                 <Link
                   href="/dashboard"
-                  className="mt-7 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-[#2ecc71] to-[#27ae60] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_30px_-18px_rgba(22,163,74,0.55)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_26px_44px_-20px_rgba(22,163,74,0.6)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3E635] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f9f7] dark:focus-visible:ring-offset-[#0b1110]"
+                  className="mt-7 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_30px_-18px_rgba(34,197,94,0.46)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_26px_44px_-20px_rgba(34,197,94,0.54)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1110]"
                 >
                   Browse Groceries
                 </Link>
@@ -313,16 +314,16 @@ export default function CartClient({ user }: { user: IUser }) {
               <div className="border-b border-black/5 px-6 py-5 dark:border-white/10">
                 <div className="flex flex-wrap items-end justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.26em] text-emerald-700/75 dark:text-emerald-300/75">
+                    <p className="whitespace-nowrap text-xs font-semibold uppercase tracking-[0.26em] text-[#FBBF24]">
                       Cart items
                     </p>
-                    <p className="mt-1 text-sm font-semibold text-[#0F3D2E] dark:text-white">
+                    <p className="mt-1 text-sm font-semibold text-white">
                       {itemCount} {itemCount === 1 ? 'item' : 'items'} in your basket
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-4 hidden gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[#63796e] lg:grid lg:grid-cols-[minmax(200px,1fr)_minmax(90px,140px)_minmax(150px,170px)_minmax(90px,140px)_72px] xl:gap-4 dark:text-white/45">
+                <div className="mt-4 hidden gap-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)] lg:grid lg:grid-cols-[minmax(200px,1fr)_minmax(90px,140px)_minmax(150px,170px)_minmax(90px,140px)_72px] xl:gap-4">
                   <span>Product</span>
                   <span className="text-right">Price</span>
                   <span className="text-center">Quantity</span>
@@ -346,7 +347,7 @@ export default function CartClient({ user }: { user: IUser }) {
                         layout
                         variants={rowVariants}
                         exit="exit"
-                        className="group relative overflow-hidden rounded-[1.6rem] border border-white/70 bg-white/70 px-3 py-3 shadow-[0_20px_55px_-46px_rgba(10,34,24,0.24)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_30px_78px_-56px_rgba(10,34,24,0.34)] sm:px-4 sm:py-4 dark:border-white/10 dark:bg-white/5"
+                        className="group relative overflow-hidden rounded-[1.6rem] border border-white/10 bg-white/5 px-3 py-3 shadow-[0_20px_55px_-46px_rgba(0,0,0,0.3)] backdrop-blur-xl transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_30px_78px_-56px_rgba(0,0,0,0.38)] sm:px-4 sm:py-4"
                       >
                         <div
                           className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
@@ -369,14 +370,14 @@ export default function CartClient({ user }: { user: IUser }) {
                             </div>
 
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-semibold tracking-[-0.02em] text-[#0F3D2E] dark:text-white">
+                              <p className="truncate text-sm font-semibold tracking-[-0.02em] text-white">
                                 {item.name}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-200 dark:ring-emerald-400/25">
+                                <span className="inline-flex items-center rounded-full bg-[#1E3A2A] px-2.5 py-1 text-[11px] font-semibold text-[#4ADE80] ring-1 ring-[#22C55E]/20">
                                   {item.category}
                                 </span>
-                                <span className="text-xs font-medium tabular-nums text-[#63796e] dark:text-white/55">
+                                <span className="text-xs font-medium tabular-nums text-[var(--freshiby-text-muted)]">
                                   {item.quantity}
                                   {' \u00d7 '}
                                   {item.unit}
@@ -390,7 +391,7 @@ export default function CartClient({ user }: { user: IUser }) {
                               <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7a9085] lg:hidden dark:text-white/45">
                                 Price
                               </span>
-                              <p className="text-sm font-semibold text-[#1a3a2d] dark:text-white/80">
+                              <p className="text-sm font-semibold text-white/88">
                                 <AnimatedValue value={money(unitPrice)} className="tabular-nums" />
                               </p>
                             </div>
@@ -432,7 +433,7 @@ export default function CartClient({ user }: { user: IUser }) {
                               <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7a9085] lg:hidden dark:text-white/45">
                                 Total
                               </span>
-                              <p className="text-sm font-extrabold text-[#0F3D2E] dark:text-white">
+                              <p className="text-sm font-extrabold text-white">
                                 <AnimatedValue value={money(lineTotal)} className="tabular-nums" />
                               </p>
                             </div>
@@ -476,57 +477,57 @@ export default function CartClient({ user }: { user: IUser }) {
                 <div className="relative">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-bold tracking-[-0.03em] text-[#0F3D2E] dark:text-white">
+                  <h2 className="text-lg font-bold tracking-[-0.03em] text-white">
                         Order Summary
                       </h2>
-                      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#6b8176] dark:text-white/45">
+                      <p className="mt-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">
                         Secure checkout
                       </p>
                     </div>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-white/60 bg-white/55 px-3 py-1 text-xs font-semibold text-emerald-700 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-emerald-200">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/6 px-3 py-1 text-xs font-semibold text-[#4ADE80] shadow-sm backdrop-blur">
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                       Live totals
                     </span>
                   </div>
 
                   <div className="mt-6 space-y-3 text-sm">
-                    <div className="flex items-center justify-between gap-3 text-[#335044] dark:text-white/70">
+                    <div className="flex items-center justify-between gap-3 text-[var(--freshiby-text-muted)]">
                       <span>Subtotal</span>
-                      <span className="font-semibold tabular-nums text-[#0F3D2E] dark:text-white">
+                      <span className="font-semibold tabular-nums text-white">
                         <AnimatedValue value={money(subtotal)} />
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-[#335044] dark:text-white/70">
+                    <div className="flex items-center justify-between gap-3 text-[var(--freshiby-text-muted)]">
                       <span>Delivery Fee{isMultiStore ? ` (${derived.storeCount} stores)` : ''}</span>
-                      <span className="font-semibold tabular-nums text-[#0F3D2E] dark:text-white">
+                      <span className="font-semibold tabular-nums text-white">
                         <AnimatedValue value={money(deliveryFee)} />
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-[#335044] dark:text-white/70">
+                    <div className="flex items-center justify-between gap-3 text-[var(--freshiby-text-muted)]">
                       <span>Discount</span>
-                      <span className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-200">
+                      <span className="font-semibold tabular-nums text-[#4ADE80]">
                         -<AnimatedValue value={money(discount)} />
                       </span>
                     </div>
                   </div>
 
-                  <div className="mt-6 rounded-2xl border border-black/5 bg-white/55 px-4 py-4 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5">
+                  <div className="mt-6 rounded-2xl border border-white/10 bg-white/6 px-4 py-4 shadow-sm backdrop-blur">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-sm font-semibold text-[#0F3D2E] dark:text-white">Total</span>
-                      <span className="text-lg font-extrabold tabular-nums text-[#0F3D2E] dark:text-white">
+                      <span className="text-sm font-semibold text-white">Total</span>
+                      <span className="text-lg font-extrabold tabular-nums text-white">
                         <AnimatedValue value={money(total)} />
                       </span>
                     </div>
                     {isMultiStore ? (
-                      <p className="mt-2 text-xs text-[#6b8176] dark:text-white/45">
+                      <p className="mt-2 text-xs text-[var(--freshiby-text-soft)]">
                         Delivery fee is calculated per store. Checkout will create {derived.storeCount} store orders.
                       </p>
                     ) : remainingForFreeDelivery > 0 ? (
-                      <p className="mt-2 text-xs text-[#6b8176] dark:text-white/45">
+                      <p className="mt-2 text-xs text-[var(--freshiby-text-soft)]">
                         Add {money(remainingForFreeDelivery)} more to unlock free delivery.
                       </p>
                     ) : (
-                      <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-200">
+                      <p className="mt-2 text-xs text-[#4ADE80]">
                         FREE delivery unlocked. Nice pick.
                       </p>
                     )}
@@ -535,7 +536,7 @@ export default function CartClient({ user }: { user: IUser }) {
                   <div className="mt-7 flex flex-col gap-3">
                     <Link
                       href="/dashboard"
-                      className="inline-flex w-full items-center justify-center rounded-full border border-emerald-200 bg-transparent px-5 py-3 text-sm font-semibold text-emerald-800 transition-all duration-300 hover:-translate-y-0.5 hover:border-emerald-300 hover:bg-white/40 hover:shadow-sm dark:border-white/15 dark:text-white/80 dark:hover:bg-white/10"
+                      className="inline-flex w-full items-center justify-center rounded-full border border-white/12 bg-white/6 px-5 py-3 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10 hover:shadow-sm"
                     >
                       Continue Shopping
                     </Link>
@@ -544,7 +545,7 @@ export default function CartClient({ user }: { user: IUser }) {
                       onClick={() => router.push('/user/cart/checkout')}
                       whileHover={reduceMotion ? undefined : { scale: 1.02 }}
                       whileTap={reduceMotion ? undefined : { scale: 0.98 }}
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2ecc71] to-[#27ae60] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_18px_34px_-20px_rgba(22,163,74,0.58)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_52px_-24px_rgba(22,163,74,0.62)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A3E635] focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f9f7] dark:focus-visible:ring-offset-[#0b1110]"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#22C55E] to-[#16A34A] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_18px_34px_-20px_rgba(34,197,94,0.48)] transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_28px_52px_-24px_rgba(34,197,94,0.56)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0b1110]"
                     >
                       Checkout Now
                       <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-white/20">
@@ -557,12 +558,16 @@ export default function CartClient({ user }: { user: IUser }) {
             </aside>
           </section>
         )}
+        {/* Inline FBT Suggestions */}
+        {itemCount > 0 && (
+          <CartSuggestions cartItemIds={cartData.map((item: any) => item._id || item.productId).filter(Boolean)} />
+        )}
         {/* Shopping Recommendations */}
         <div className="mt-20">
           <RecommendationCarousel
             title="Complete Your Basket"
             context="cart"
-            icon="ðŸ›ï¸"
+            icon="🛒"
             limit={12}
           />
         </div>

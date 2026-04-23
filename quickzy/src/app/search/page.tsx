@@ -12,8 +12,11 @@ export default function SearchPage() {
     <>
       <SiteNav />
       <Suspense fallback={
-        <div className="min-h-screen bg-[#F6F9F7] dark:bg-[#0b1110] pt-24 flex items-center justify-center">
-          <div className="animate-spin w-8 h-8 border-3 border-orange-400 border-t-transparent rounded-full" />
+        <div className="freshiby-luxe-page flex min-h-screen items-center justify-center pt-24">
+          <div className="freshiby-luxe-panel flex items-center gap-3 px-5 py-4 text-sm text-white/70">
+            <div className="h-8 w-8 animate-spin rounded-full border-[3px] border-[#22C55E]/28 border-t-[#22C55E]" />
+            Loading search
+          </div>
         </div>
       }>
         <SearchPageClient />

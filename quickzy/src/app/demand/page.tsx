@@ -1,0 +1,475 @@
+'use client'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Filter,
+  Flame,
+  Loader2,
+  MapPin,
+  MessageCircle,
+  Plus,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
+import toast from 'react-hot-toast'
+import { useSession } from 'next-auth/react'
+import Nav from '@/components/Nav'
+
+const cardClass =
+  'relative overflow-hidden rounded-[1.75rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] p-5 shadow-[0_24px_70px_-56px_rgba(0,0,0,0.45)] backdrop-blur-2xl'
+
+type DemandItem = {
+  _id: string
+  productName: string
+  category: string
+  description?: string
+  priceRangeMin?: number
+  priceRangeMax?: number
+  city?: string
+  area?: string
+  upvoteCount: number
+  downvoteCount?: number
+  commentCount?: number
+  preorderCount?: number
+  status: 'open' | 'fulfilled' | 'closed'
+  createdAt: string
+  photoUrl?: string
+  imageUrls?: string[]
+  user?: { _id: string; name: string; image?: string }
+}
+
+const SORT_OPTIONS = [
+  { key: 'newest', label: 'Newest', icon: Clock },
+  { key: 'trending', label: 'Trending', icon: Flame },
+  { key: 'upvotes', label: 'Most Upvoted', icon: TrendingUp },
+] as const
+
+const CATEGORIES = [
+  'All',
+  'Fruits & Vegetables',
+  'Dairy & Eggs',
+  'Meat & Seafood',
+  'Bakery & Bread',
+  'Beverages',
+  'Snacks & Chips',
+  'Rice, Atta & Dal',
+  'Oil & Ghee',
+  'Masala & Spices',
+] as const
+
+export default function DemandFeedPage() {
+  const [requests, setRequests] = useState<DemandItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [totalPages, setTotalPages] = useState(1)
+  const [sort, setSort] = useState<string>('newest')
+  const [category, setCategory] = useState('All')
+  const [votedMap, setVotedMap] = useState<Record<string, 'up' | 'down' | null>>({})
+  const [votingId, setVotingId] = useState<string | null>(null)
+  
+  const { data: session } = useSession()
+  const navUser = session?.user ? { 
+    ...session.user, 
+    _id: session.user.id,
+    role: session.user.role as any
+  } : null
+
+  const loadFeed = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '12',
+        sort,
+      })
+      if (category !== 'All') params.set('category', category)
+
+      const res = await fetch(`/api/demand/request?${params}`, { credentials: 'include' })
+      const data = await res.json()
+      if (res.ok) {
+        setRequests(data.requests ?? [])
+        setTotalPages(data.totalPages ?? 1)
+      }
+    } catch {
+      toast.error('Failed to load demand feed')
+    } finally {
+      setLoading(false)
+    }
+  }, [page, sort, category])
+
+  useEffect(() => {
+    void loadFeed()
+  }, [loadFeed])
+
+  const handleVote = async (requestId: string, value: 1 | -1) => {
+    setVotingId(requestId)
+    try {
+      const res = await fetch(`/api/demand/${requestId}/upvote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ value }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setRequests((prev) =>
+          prev.map((r) =>
+            r._id === requestId
+              ? {
+                  ...r,
+                  upvoteCount: data.upvoteCount ?? r.upvoteCount,
+                  downvoteCount: data.downvoteCount ?? r.downvoteCount ?? 0,
+                }
+              : r,
+          ),
+        )
+        setVotedMap((prev) => ({
+          ...prev,
+          [requestId]: data.upvoted ? 'up' : data.downvoted ? 'down' : null,
+        }))
+        if (data.creditsEarned) toast.success(`+${data.creditsEarned} credits earned!`)
+      } else {
+        toast.error(data.message || 'Failed to vote')
+      }
+    } catch {
+      toast.error('Network error')
+    } finally {
+      setVotingId(null)
+    }
+  }
+
+  const timeAgo = (dateStr: string) => {
+    const diff = Date.now() - new Date(dateStr).getTime()
+    const mins = Math.floor(diff / 60000)
+    if (mins < 60) return `${mins}m ago`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24) return `${hrs}h ago`
+    const days = Math.floor(hrs / 24)
+    return `${days}d ago`
+  }
+
+  const getImage = (item: DemandItem) => {
+    if (item.imageUrls?.length) return item.imageUrls[0]
+    if (item.photoUrl) return item.photoUrl
+    return null
+  }
+
+  return (
+    <>
+      <Nav user={navUser} />
+      <div className="freshiby-luxe-page min-h-screen px-4 pb-20 pt-24 sm:px-6">
+        {/* Ambient */}
+        <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-32 top-[-100px] h-[480px] w-[480px] rounded-full bg-gradient-to-br from-emerald-500/20 via-green-400/10 to-transparent blur-3xl" />
+        <div className="absolute -right-40 top-20 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-violet-500/15 via-fuchsia-400/8 to-transparent blur-3xl" />
+      </div>
+
+      <div className="relative mx-auto max-w-3xl space-y-6">
+        {/* Header */}
+        <motion.header initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }}>
+          <Link
+            href="/dashboard"
+            className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/6 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/10"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Dashboard
+          </Link>
+
+          <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-green-600 shadow-[0_18px_40px_-20px_rgba(34,197,94,0.5)]">
+                <TrendingUp className="h-7 w-7 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-extrabold tracking-[-0.04em] text-white sm:text-4xl">
+                  FreshPulse
+                </h1>
+                <p className="mt-1 text-sm text-[var(--freshiby-text-muted)]">
+                  Community-driven demand — upvote, comment & pre-order
+                </p>
+              </div>
+            </div>
+
+            <Link
+              href="/demand/submit"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white shadow-[0_18px_40px_-20px_rgba(139,92,246,0.5)] transition hover:-translate-y-0.5"
+            >
+              <Plus className="h-5 w-5" />
+              Request a Product
+            </Link>
+          </div>
+        </motion.header>
+
+        {/* Filters */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.08 }}
+          className="space-y-3"
+        >
+          <div className="flex gap-2">
+            {SORT_OPTIONS.map((opt) => {
+              const Icon = opt.icon
+              return (
+                <button
+                  key={opt.key}
+                  onClick={() => { setSort(opt.key); setPage(1) }}
+                  className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    sort === opt.key
+                      ? 'bg-emerald-500 text-white shadow-[0_12px_28px_-14px_rgba(34,197,94,0.5)]'
+                      : 'border border-white/10 bg-white/5 text-white/50 hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {opt.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => { setCategory(cat); setPage(1) }}
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                  category === cat
+                    ? 'bg-white/15 text-white'
+                    : 'text-white/30 hover:text-white/50'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Feed */}
+        {loading ? (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="h-8 w-8 animate-spin text-emerald-400" />
+          </div>
+        ) : requests.length === 0 ? (
+          <div className={`${cardClass} text-center py-16`}>
+            <Search className="mx-auto h-10 w-10 text-white/20" />
+            <h3 className="mt-4 text-lg font-bold text-white/60">No demand requests yet</h3>
+            <p className="mt-2 text-sm text-white/30">
+              Be the first to request a product!
+            </p>
+            <Link
+              href="/demand/submit"
+              className="mt-6 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-violet-500 to-fuchsia-600 px-5 py-3 text-sm font-bold text-white"
+            >
+              <Plus className="h-4 w-4" />
+              Submit Request
+            </Link>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <AnimatePresence>
+              {requests.map((item, idx) => {
+                const voteState = votedMap[item._id] ?? null
+                const image = getImage(item)
+                const score = (item.upvoteCount ?? 0) - (item.downvoteCount ?? 0)
+
+                return (
+                  <motion.div
+                    key={item._id}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.03 }}
+                    className={`${cardClass} group transition hover:-translate-y-0.5`}
+                  >
+                    <div className="flex gap-4">
+                      {/* Vote Column */}
+                      <div className="flex flex-col items-center gap-0.5 pt-1">
+                        <button
+                          onClick={() => void handleVote(item._id, 1)}
+                          disabled={votingId === item._id}
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                            voteState === 'up'
+                              ? 'bg-emerald-500 text-white shadow-[0_6px_16px_-8px_rgba(34,197,94,0.5)]'
+                              : 'bg-white/5 text-white/30 hover:bg-white/10 hover:text-emerald-400'
+                          }`}
+                          title="Upvote"
+                        >
+                          <ChevronUp className="h-5 w-5" />
+                        </button>
+
+                        <span className={`text-sm font-extrabold tabular-nums ${
+                          score > 0 ? 'text-emerald-400' : score < 0 ? 'text-red-400' : 'text-white/40'
+                        }`}>
+                          {score}
+                        </span>
+
+                        <button
+                          onClick={() => void handleVote(item._id, -1)}
+                          disabled={votingId === item._id}
+                          className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                            voteState === 'down'
+                              ? 'bg-red-500 text-white shadow-[0_6px_16px_-8px_rgba(239,68,68,0.5)]'
+                              : 'bg-white/5 text-white/30 hover:bg-white/10 hover:text-red-400'
+                          }`}
+                          title="Downvote"
+                        >
+                          <ChevronDown className="h-5 w-5" />
+                        </button>
+                      </div>
+
+                      {/* Content */}
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/demand/${item._id}`} className="block">
+                          {/* Image hero */}
+                          {image && (
+                            <div className="relative mb-3 h-44 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                              <Image
+                                src={image}
+                                alt={item.productName}
+                                fill
+                                className="object-cover transition group-hover:scale-[1.02]"
+                                sizes="(max-width: 768px) 100vw, 600px"
+                              />
+                            </div>
+                          )}
+
+                          {/* Title + badges */}
+                          <div className="flex items-start justify-between gap-2">
+                            <h3 className="text-lg font-bold leading-tight text-white group-hover:text-emerald-300 transition">
+                              {item.productName}
+                            </h3>
+
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {item.upvoteCount >= 10 && (
+                                <span className="flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-[9px] font-bold text-orange-300">
+                                  <Flame className="h-3 w-3" />
+                                  Hot
+                                </span>
+                              )}
+                              {(item.preorderCount ?? 0) > 0 && (
+                                <span className="flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[9px] font-bold text-violet-300">
+                                  <ShoppingBag className="h-3 w-3" />
+                                  {item.preorderCount}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Meta row */}
+                          <div className="mt-2 flex flex-wrap items-center gap-3">
+                            <span className="rounded-lg bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/50">
+                              {item.category}
+                            </span>
+                            {item.city && (
+                              <span className="flex items-center gap-1 text-[11px] text-white/30">
+                                <MapPin className="h-3 w-3" />
+                                {item.area ? `${item.area}, ` : ''}{item.city}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-white/25">
+                              {timeAgo(item.createdAt)}
+                            </span>
+                          </div>
+
+                          {/* Description */}
+                          {item.description && (
+                            <p className="mt-3 text-sm leading-relaxed text-white/45">
+                              {item.description}
+                            </p>
+                          )}
+
+                          {/* Price Range */}
+                          {(item.priceRangeMin !== undefined || item.priceRangeMax !== undefined) && (
+                            <p className="mt-2 text-xs font-semibold text-emerald-400/60">
+                              Budget: ₹{item.priceRangeMin ?? 0} – ₹{item.priceRangeMax ?? '∞'}
+                            </p>
+                          )}
+                        </Link>
+
+                        {/* Action row */}
+                        <div className="mt-4 flex items-center gap-4 border-t border-white/8 pt-3">
+                          {/* Requester */}
+                          {item.user && (
+                            <div className="flex items-center gap-1.5">
+                              {item.user.image ? (
+                                <Image
+                                  src={item.user.image}
+                                  alt={item.user.name}
+                                  width={20}
+                                  height={20}
+                                  className="rounded-full"
+                                />
+                              ) : (
+                                <Users className="h-4 w-4 text-white/20" />
+                              )}
+                              <span className="text-[11px] font-semibold text-white/35">
+                                {item.user.name || 'Anonymous'}
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="flex-1" />
+
+                          {/* Comment indicator */}
+                          <Link
+                            href={`/demand/${item._id}`}
+                            className="flex items-center gap-1 text-[11px] text-white/30 hover:text-white/50 transition"
+                          >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            {item.commentCount ?? 0}
+                          </Link>
+
+                          {/* Pre-order */}
+                          <Link
+                            href={`/demand/${item._id}`}
+                            className="flex items-center gap-1.5 rounded-xl bg-violet-500/15 px-3 py-1.5 text-[11px] font-bold text-violet-300 transition hover:bg-violet-500/25"
+                          >
+                            <ShoppingBag className="h-3 w-3" />
+                            Pre-order
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )
+              })}
+            </AnimatePresence>
+
+            {/* Pagination */}
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-3 pt-4">
+                <button
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                  className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/50 transition hover:bg-white/10 disabled:opacity-30"
+                >
+                  Previous
+                </button>
+                <span className="text-xs tabular-nums text-white/30">
+                  {page} / {totalPages}
+                </span>
+                <button
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                  className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-white/50 transition hover:bg-white/10 disabled:opacity-30"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+    </>
+  )
+}

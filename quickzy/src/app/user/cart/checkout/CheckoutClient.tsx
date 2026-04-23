@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,6 +11,7 @@ import toast from 'react-hot-toast'
 import { useDispatch, useSelector } from 'react-redux'
 
 import Nav from '@/components/Nav'
+import { buildShortLocationLabel, persistStoredLocation, readStoredLocation } from '@/lib/locationStorage'
 import { clearCart, getCartLineCount } from '@/redux/cartSlice'
 import type { AppDispatch, RootState } from '@/redux/store'
 import type { IUser } from '@/redux/userSlice'
@@ -32,6 +33,15 @@ type SavedAddress = {
   longitude: number
 }
 
+type CheckoutCartItem = {
+  _id: string
+  name: string
+  image: string
+  price: string
+  unit: string
+  quantity: number
+}
+
 const FREE_DELIVERY_THRESHOLD = 600
 const DELIVERY_FEE = 40
 
@@ -40,10 +50,10 @@ const QZ_EASE: readonly [number, number, number, number] = [0.22, 1, 0.36, 1]
 const CheckoutLeafletMap = dynamic(() => import('./CheckoutLeafletMap'), {
   ssr: false,
   loading: () => (
-    <div className="relative h-[280px] w-full overflow-hidden rounded-2xl border border-black/5 bg-white/55 shadow-sm dark:border-white/20 dark:bg-white/10 dark:shadow-[0_28px_70px_-52px_rgba(0,0,0,0.7)]">
-      <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-black/[0.04] via-black/[0.02] to-transparent dark:from-white/10 dark:via-white/5" />
-      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/10 to-transparent dark:from-black/25" />
-      <div className="absolute left-4 top-4 rounded-full border border-white/70 bg-white/65 px-3 py-1 text-[11px] font-semibold text-[#6b4a2b] backdrop-blur dark:border-white/25 dark:bg-white/10 dark:text-white/80">
+    <div className="relative h-[280px] w-full overflow-hidden rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(28,43,28,0.82)] shadow-sm">
+      <div className="absolute inset-0 animate-pulse bg-gradient-to-br from-white/[0.06] via-white/[0.03] to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/20 to-transparent" />
+      <div className="absolute left-4 top-4 rounded-full border border-white/10 bg-white/6 px-3 py-1 text-[11px] font-semibold text-[#FBBF24] backdrop-blur">
         Loading map...
       </div>
     </div>
@@ -65,7 +75,7 @@ function FieldLabel({ htmlFor, children }: { htmlFor: string; children: React.Re
   return (
     <label
       htmlFor={htmlFor}
-      className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b4a2b] dark:text-white/75"
+      className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]"
     >
       {children}
     </label>
@@ -104,7 +114,7 @@ function TextInput({
       autoComplete={autoComplete}
       maxLength={maxLength}
       pattern={pattern}
-      className="h-12 w-full rounded-2xl border border-black/5 bg-white/75 px-4 text-sm text-[#1b1208] placeholder:text-black/45 shadow-sm backdrop-blur outline-none transition focus:border-[#FF9F2E]/45 focus:bg-white/85 focus:shadow-[0_0_0_4px_rgba(255,122,0,0.14)] focus:ring-2 focus:ring-[#FF9F2E]/25 dark:border-white/25 dark:bg-white/10 dark:text-white dark:placeholder:text-white/55 dark:shadow-none dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] dark:focus:border-white/45 dark:focus:bg-white/12 dark:focus:shadow-[0_0_0_4px_rgba(255,179,71,0.18)] dark:focus:ring-[#FFB347]/55"
+      className="h-12 w-full rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(26,42,42,0.96)] px-4 text-sm text-white placeholder:text-[var(--freshiby-text-soft)] shadow-sm backdrop-blur outline-none transition focus:border-[#22C55E]/45 focus:bg-[rgba(26,42,42,1)] focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)] focus:ring-2 focus:ring-[#22C55E]/25"
     />
   )
 }
@@ -129,7 +139,7 @@ function TextArea({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       rows={rows}
-      className="w-full resize-none rounded-2xl border border-black/5 bg-white/75 px-4 py-3 text-sm text-[#1b1208] placeholder:text-black/45 shadow-sm backdrop-blur outline-none transition focus:border-[#FF9F2E]/45 focus:bg-white/85 focus:shadow-[0_0_0_4px_rgba(255,122,0,0.14)] focus:ring-2 focus:ring-[#FF9F2E]/25 dark:border-white/25 dark:bg-white/10 dark:text-white dark:placeholder:text-white/55 dark:shadow-none dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] dark:focus:border-white/45 dark:focus:bg-white/12 dark:focus:shadow-[0_0_0_4px_rgba(255,179,71,0.18)] dark:focus:ring-[#FFB347]/55"
+      className="w-full resize-none rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(26,42,42,0.96)] px-4 py-3 text-sm text-white placeholder:text-[var(--freshiby-text-soft)] shadow-sm backdrop-blur outline-none transition focus:border-[#22C55E]/45 focus:bg-[rgba(26,42,42,1)] focus:shadow-[0_0_0_4px_rgba(34,197,94,0.14)] focus:ring-2 focus:ring-[#22C55E]/25"
     />
   )
 }
@@ -158,8 +168,8 @@ function PaymentOption({
       className={[
         'relative w-full overflow-hidden rounded-2xl border px-4 py-4 text-left backdrop-blur transition',
         selected
-          ? 'border-[#FF9F2E]/55 bg-white/70 shadow-[0_0_0_1px_rgba(255,159,46,0.32),0_24px_60px_-42px_rgba(255,122,0,0.22)] dark:border-[#FFB347]/70 dark:bg-white/12 dark:shadow-[0_0_0_1px_rgba(255,179,71,0.35),0_24px_60px_-42px_rgba(255,122,0,0.75)]'
-          : 'border-white/60 bg-white/55 hover:border-white/70 hover:bg-white/65 dark:border-white/20 dark:bg-white/10 dark:hover:border-white/30 dark:hover:bg-white/12',
+          ? 'border-[#22C55E]/35 bg-[rgba(34,197,94,0.1)] shadow-[0_0_0_1px_rgba(34,197,94,0.22),0_24px_60px_-42px_rgba(34,197,94,0.16)]'
+          : 'border-white/10 bg-white/6 hover:border-white/16 hover:bg-white/8',
       ].join(' ')}
       aria-pressed={selected}
     >
@@ -168,15 +178,15 @@ function PaymentOption({
           className={[
             'inline-flex h-11 w-11 items-center justify-center rounded-2xl border shadow-sm',
             selected
-              ? 'border-white/70 bg-white/70 dark:border-white/35 dark:bg-white/20'
-              : 'border-white/60 bg-white/55 dark:border-white/20 dark:bg-white/10',
+              ? 'border-white/14 bg-white/12'
+              : 'border-white/10 bg-white/6',
           ].join(' ')}
         >
           {icon}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold tracking-[-0.02em] text-[#1b1208] dark:text-white">{title}</p>
+            <p className="text-sm font-semibold tracking-[-0.02em] text-white">{title}</p>
             <AnimatePresence initial={false}>
               {selected ? (
                 <motion.span
@@ -184,14 +194,14 @@ function PaymentOption({
                   animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
                   exit={{ opacity: 0, y: -6, filter: 'blur(10px)' }}
                   transition={{ duration: 0.25 }}
-                  className="rounded-full border border-white/70 bg-white/65 px-2.5 py-1 text-[11px] font-semibold text-[#6b4a2b] dark:border-white/30 dark:bg-white/15 dark:text-white/90"
+                  className="rounded-full border border-white/14 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#4ADE80]"
                 >
                   Selected
                 </motion.span>
               ) : null}
             </AnimatePresence>
           </div>
-          <p className="mt-1 text-xs text-[#5a4636] dark:text-white/70">{subtitle}</p>
+          <p className="mt-1 text-xs text-[var(--freshiby-text-muted)]">{subtitle}</p>
         </div>
       </div>
 
@@ -205,7 +215,7 @@ function PaymentOption({
             className="pointer-events-none absolute inset-0"
             style={{
               background:
-                'radial-gradient(ellipse at 30% 0%, rgba(255,159,46,0.28) 0%, transparent 60%), radial-gradient(ellipse at 90% 75%, rgba(255,122,0,0.14) 0%, transparent 55%)',
+                'radial-gradient(ellipse at 30% 0%, rgba(34,197,94,0.22) 0%, transparent 60%), radial-gradient(ellipse at 90% 75%, rgba(245,114,10,0.12) 0%, transparent 55%)',
             }}
           />
         ) : null}
@@ -224,7 +234,7 @@ function SummaryStep({
   onNext,
   glassCard,
 }: {
-  cartData: any[]
+  cartData: CheckoutCartItem[]
   subtotal: number
   fullName: string
   setFullName: (v: string) => void
@@ -245,7 +255,10 @@ function SummaryStep({
     >
       <div className="lg:col-span-8 space-y-6">
         <div className={[glassCard, 'p-6 sm:p-7'].join(' ')}>
-          <h2 className="text-lg font-bold tracking-[-0.03em]">Identity Details</h2>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
+            Checkout details
+          </p>
+          <h2 className="text-xl font-semibold tracking-[-0.03em] text-white">Identity Details</h2>
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <FieldLabel htmlFor="fullName">Full Name</FieldLabel>
@@ -265,20 +278,20 @@ function SummaryStep({
         </div>
 
         <div className={[glassCard, 'p-6'].join(' ')}>
-          <h2 className="text-lg font-bold tracking-[-0.03em]">Cart Summary</h2>
-          <div className="mt-4 divide-y divide-black/5 dark:divide-white/5">
+          <h2 className="text-xl font-semibold tracking-[-0.03em] text-white">Cart Summary</h2>
+          <div className="mt-4 divide-y divide-[var(--freshiby-border)]">
             {cartData.map((item) => (
               <div key={item._id} className="flex items-center gap-4 py-3">
-                <div className="relative h-12 w-12 flex-none rounded-xl border border-black/5 bg-white p-1">
+                <div className="relative h-12 w-12 flex-none rounded-xl border border-[var(--freshiby-border)] bg-white p-1 shadow-sm">
                   <Image src={item.image} alt={item.name} fill className="object-contain p-1" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold truncate">{item.name}</p>
-                  <p className="text-xs text-black/50 dark:text-white/50">
+                  <p className="truncate text-sm font-medium text-white">{item.name}</p>
+                  <p className="text-xs text-[var(--freshiby-text-muted)]">
                     {item.quantity} x {item.unit}
                   </p>
                 </div>
-                <p className="text-sm font-bold">{money(parsePrice(item.price) * item.quantity)}</p>
+                <p className="text-sm font-semibold text-[#22C55E]">{money(parsePrice(item.price) * item.quantity)}</p>
               </div>
             ))}
           </div>
@@ -286,20 +299,23 @@ function SummaryStep({
       </div>
       <div className="lg:col-span-4">
         <div className={[glassCard, 'p-6'].join(' ')}>
-          <h3 className="font-bold">Summary</h3>
-          <div className="mt-4 flex justify-between text-sm">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">
+            Order review
+          </p>
+          <h3 className="mt-3 text-lg font-semibold text-white">Summary</h3>
+          <div className="mt-4 flex justify-between text-sm text-[var(--freshiby-text-secondary)]">
             <span>Subtotal</span>
-            <span>{money(subtotal)}</span>
+            <span className="font-medium text-white">{money(subtotal)}</span>
           </div>
           <button
             onClick={onNext}
             disabled={!canNext}
-            className="mt-6 w-full rounded-full bg-orange-500 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-50 disabled:grayscale transition-all"
+            className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#22C55E_0%,#16A34A_100%)] px-5 text-sm font-medium text-white shadow-[0_18px_40px_-24px_rgba(34,197,94,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-24px_rgba(34,197,94,0.58)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
           >
             Confirm & Continue
           </button>
           {!canNext && (
-            <p className="mt-3 text-center text-[10px] font-medium text-orange-600/60 uppercase tracking-wider">
+            <p className="mt-3 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-[#FBBF24]/72">
               Please enter valid details
             </p>
           )}
@@ -382,9 +398,17 @@ function AddressStep({
     >
       <div className="lg:col-span-8">
         <div className={[glassCard, 'p-6 sm:p-7'].join(' ')}>
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-bold">Delivery Address</h2>
-            <button onClick={onBack} className="text-xs text-orange-600 font-bold uppercase">
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
+                Delivery details
+              </p>
+              <h2 className="mt-3 text-xl font-semibold text-white">Delivery Address</h2>
+            </div>
+            <button
+              onClick={onBack}
+              className="text-xs font-semibold uppercase tracking-[0.18em] text-[#FBBF24] transition hover:text-white"
+            >
               Back
             </button>
           </div>
@@ -392,10 +416,10 @@ function AddressStep({
           <div className="mb-6 space-y-4">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#6b4a2b] dark:text-white/65">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">
                   Saved addresses
                 </p>
-                <p className="mt-1 text-sm text-[#5a4636] dark:text-white/70">
+                <p className="mt-1 text-sm text-[var(--freshiby-text-secondary)]">
                   Reuse a saved location instantly or save the one you are editing now.
                 </p>
               </div>
@@ -404,7 +428,7 @@ function AddressStep({
                 <button
                   type="button"
                   onClick={clearAddressForm}
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-white/70 bg-white/70 px-4 py-2 text-sm font-semibold text-[#6b4a2b] shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/80 dark:border-white/15 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
+                  className="inline-flex items-center justify-center gap-2 rounded-full border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.9)] px-4 py-2 text-sm font-medium text-white shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.96)]"
                 >
                   <Plus className="h-4 w-4" />
                   Add another address
@@ -414,7 +438,7 @@ function AddressStep({
                   type="button"
                   onClick={saveCurrentAddress}
                   disabled={!canSaveAddress || savingAddress}
-                  className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#FF7A00] to-[#FF9F2E] px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-orange-500/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale"
+                  className="inline-flex items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,#22C55E_0%,#16A34A_100%)] px-4 py-2 text-sm font-medium text-white shadow-[0_16px_34px_-18px_rgba(34,197,94,0.46)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_40px_-18px_rgba(34,197,94,0.56)] disabled:cursor-not-allowed disabled:opacity-60 disabled:grayscale"
                 >
                   {savingAddress ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
                   {savingAddress ? 'Saving...' : 'Save delivery address'}
@@ -427,11 +451,11 @@ function AddressStep({
                 {Array.from({ length: 2 }).map((_, index) => (
                   <div
                     key={`address-skeleton-${index}`}
-                    className="overflow-hidden rounded-2xl border border-white/60 bg-white/45 p-4 dark:border-white/10 dark:bg-white/5"
+                    className="overflow-hidden rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.76)] p-4"
                   >
-                    <div className="h-4 w-24 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
-                    <div className="mt-3 h-3 w-full animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
-                    <div className="mt-2 h-3 w-2/3 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
+                    <div className="h-4 w-24 animate-pulse rounded-full bg-white/10" />
+                    <div className="mt-3 h-3 w-full animate-pulse rounded-full bg-white/10" />
+                    <div className="mt-2 h-3 w-2/3 animate-pulse rounded-full bg-white/10" />
                   </div>
                 ))}
               </div>
@@ -459,30 +483,30 @@ function AddressStep({
                       className={[
                         'group relative overflow-hidden rounded-2xl border p-4 pr-12 text-left transition',
                         isSelected
-                          ? 'border-[#FF9F2E]/60 bg-orange-50/80 shadow-[0_0_0_1px_rgba(255,159,46,0.18)] dark:border-[#FFB347]/55 dark:bg-white/10'
-                          : 'border-white/60 bg-white/55 hover:border-white/80 hover:bg-white/70 dark:border-white/15 dark:bg-white/5 dark:hover:bg-white/10',
+                          ? 'border-[#22C55E]/42 bg-[rgba(34,197,94,0.12)] shadow-[0_0_0_1px_rgba(34,197,94,0.18)]'
+                          : 'border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.76)] hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.9)]',
                       ].join(' ')}
                     >
                       <div className="flex items-start gap-3">
-                        <span className="mt-0.5 inline-flex h-9 w-9 items-center justify-center rounded-2xl border border-white/70 bg-white/70 text-[#FF7A00] shadow-sm dark:border-white/15 dark:bg-white/10 dark:text-[#FFB347]">
+                        <span className="mt-0.5 inline-flex h-9 w-9 items-center justify-center rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(15,26,15,0.82)] text-[#4ADE80] shadow-sm">
                           <MapPin className="h-4 w-4" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-bold text-[#1b1208] dark:text-white">
+                            <p className="text-sm font-semibold text-white">
                               {addr.label || 'Saved Address'}
                             </p>
                             {isSelected ? (
-                              <span className="rounded-full bg-[#FF7A00]/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#FF7A00] dark:bg-[#FFB347]/15 dark:text-[#FFB347]">
+                              <span className="rounded-full bg-[#1E3A2A] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#4ADE80]">
                                 Active
                               </span>
                             ) : null}
                           </div>
-                          <p className="mt-1 text-xs font-medium text-[#5a4636] dark:text-white/75">{addr.fullName}</p>
-                          <p className="mt-2 line-clamp-2 text-xs text-[#5a4636] dark:text-white/65">
+                          <p className="mt-1 text-xs font-medium text-[var(--freshiby-text-secondary)]">{addr.fullName}</p>
+                          <p className="mt-2 line-clamp-2 text-xs text-[var(--freshiby-text-secondary)]">
                             {addr.fullAddress}
                           </p>
-                          <p className="mt-2 text-[11px] font-medium text-[#6b4a2b] dark:text-white/50">
+                          <p className="mt-2 text-[11px] font-medium text-[var(--freshiby-text-muted)]">
                             {addr.city}, {addr.state} • {addr.pincode}
                           </p>
                         </div>
@@ -496,7 +520,7 @@ function AddressStep({
                           void deleteSavedAddress(addr._id)
                         }}
                         disabled={deletingAddressId === addr._id}
-                        className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/70 bg-white/75 text-[#6b4a2b] shadow-sm transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--freshiby-border)] bg-[rgba(15,26,15,0.78)] text-[var(--freshiby-text-secondary)] shadow-sm transition hover:border-[#F43F5E]/24 hover:bg-[#F43F5E]/10 hover:text-[#FFD4DD] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {deletingAddressId === addr._id ? (
                           <Loader2 className="h-4 w-4 animate-spin" />
@@ -509,21 +533,22 @@ function AddressStep({
                 })}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-white/70 bg-white/35 px-4 py-4 text-sm text-[#5a4636] dark:border-white/15 dark:bg-white/[0.04] dark:text-white/65">
+              <div className="rounded-2xl border border-dashed border-[var(--freshiby-border-strong)] bg-[rgba(36,51,36,0.58)] px-4 py-4 text-sm text-[var(--freshiby-text-secondary)]">
                 No saved addresses yet. Fill the form below and use <span className="font-semibold">Save delivery address</span> to keep it for the next checkout.
               </div>
             )}
 
             {addressesError ? (
-              <p className="rounded-2xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-xs font-medium text-red-700 dark:border-red-400/20 dark:bg-red-500/10 dark:text-red-200">
+              <p className="rounded-2xl border border-[#F43F5E]/20 bg-[#F43F5E]/10 px-4 py-3 text-xs font-medium text-[#FFD4DD]">
                 {addressesError}
               </p>
             ) : null}
           </div>
 
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="sm:col-span-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5 sm:col-span-2">
+                <FieldLabel htmlFor="fullAddress">Street address</FieldLabel>
                 <TextInput
                   id="fullAddress"
                   value={fullAddress}
@@ -531,17 +556,24 @@ function AddressStep({
                   placeholder="Address Line 1"
                 />
               </div>
-              <div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="postalCode">PIN code</FieldLabel>
                 <TextInput id="postalCode" value={postalCode} onChange={setPostalCode} placeholder="Pincode" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <TextInput id="city" value={city} onChange={setCity} placeholder="City" />
-              <TextInput id="state" value={stateName} onChange={setStateName} placeholder="State" />
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="city">City</FieldLabel>
+                <TextInput id="city" value={city} onChange={setCity} placeholder="City" />
+              </div>
+              <div className="space-y-1.5">
+                <FieldLabel htmlFor="state">State</FieldLabel>
+                <TextInput id="state" value={stateName} onChange={setStateName} placeholder="State" />
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 h-[300px] overflow-hidden rounded-2xl border">
+          <div className="mt-6 h-[300px] overflow-hidden rounded-2xl border border-[var(--freshiby-border)] bg-[rgba(15,26,15,0.84)]">
             <CheckoutLeafletMap
               value={location}
               onChange={setLocation}
@@ -554,16 +586,19 @@ function AddressStep({
       </div>
       <div className="lg:col-span-4">
         <div className={[glassCard, 'p-6'].join(' ')}>
-          <h3 className="font-bold">Confirm Location</h3>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">
+            Ready to continue
+          </p>
+          <h3 className="mt-3 text-lg font-semibold text-white">Confirm Location</h3>
           <button
             disabled={!canContinue}
             onClick={onNext}
-            className="mt-6 w-full rounded-full bg-orange-500 py-3 text-sm font-bold text-white shadow-lg disabled:opacity-50 disabled:grayscale transition-all"
+            className="mt-6 inline-flex h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#22C55E_0%,#16A34A_100%)] px-5 text-sm font-medium text-white shadow-[0_18px_40px_-24px_rgba(34,197,94,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-24px_rgba(34,197,94,0.58)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:grayscale"
           >
             Set Delivery Time
           </button>
           {!canContinue && (
-            <p className="mt-3 text-center text-[10px] font-medium text-orange-600/60 uppercase tracking-wider">
+            <p className="mt-3 text-center text-[10px] font-medium uppercase tracking-[0.18em] text-[#FBBF24]/72">
               Complete address, city, state and PIN
             </p>
           )}
@@ -596,7 +631,10 @@ function SlotStep({
       className="mt-8 max-w-2xl mx-auto w-full"
     >
       <div className={[glassCard, 'p-8'].join(' ')}>
-        <h2 className="text-2xl font-bold mb-6">When should we deliver?</h2>
+        <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
+          Delivery window
+        </p>
+        <h2 className="mb-6 text-2xl font-semibold text-white">When should we deliver?</h2>
         <div className="grid grid-cols-1 gap-4">
           {[
             { id: 'anytime', label: 'Anytime (Fastest)', sub: '30-45 mins' },
@@ -607,22 +645,22 @@ function SlotStep({
               key={slot.id}
               onClick={() => setDeliverySlot(slot.id)}
               className={[
-                'flex items-center justify-between p-5 rounded-2xl border-2 transition',
+                'flex items-center justify-between rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5',
                 deliverySlot === slot.id
-                  ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/10'
-                  : 'border-transparent bg-black/5 dark:bg-white/5',
+                  ? 'border-[#22C55E]/42 bg-[rgba(34,197,94,0.12)] shadow-[0_18px_40px_-28px_rgba(34,197,94,0.42)]'
+                  : 'border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.72)] hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.92)]',
               ].join(' ')}
             >
               <div>
-                <p className="font-bold">{slot.label}</p>
-                <p className="text-sm opacity-60">{slot.sub}</p>
+                <p className="font-medium text-white">{slot.label}</p>
+                <p className="mt-1 text-sm text-[var(--freshiby-text-secondary)]">{slot.sub}</p>
               </div>
               <div
                 className={[
-                  'h-6 w-6 rounded-full border-2',
+                  'h-6 w-6 rounded-full border transition',
                   deliverySlot === slot.id
-                    ? 'border-orange-500 bg-orange-500 bg-[radial-gradient(circle,white_30%,transparent_35%)]'
-                    : 'border-black/20 dark:border-white/20',
+                    ? 'border-[#22C55E] bg-[#22C55E] bg-[radial-gradient(circle,white_28%,transparent_34%)]'
+                    : 'border-[var(--freshiby-border-strong)]',
                 ].join(' ')}
               />
             </button>
@@ -630,12 +668,15 @@ function SlotStep({
         </div>
 
         <div className="mt-10 flex gap-4">
-          <button onClick={onBack} className="flex-1 rounded-full border py-3 font-bold">
+          <button
+            onClick={onBack}
+            className="flex h-12 flex-1 items-center justify-center rounded-full border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.9)] px-4 text-sm font-medium text-white transition hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.96)]"
+          >
             Back
           </button>
           <button
             onClick={onNext}
-            className="flex-[2] rounded-full bg-orange-500 text-white font-bold py-3 shadow-lg"
+            className="flex h-12 flex-[2] items-center justify-center rounded-full bg-[linear-gradient(135deg,#22C55E_0%,#16A34A_100%)] px-5 text-sm font-medium text-white shadow-[0_18px_40px_-24px_rgba(34,197,94,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-24px_rgba(34,197,94,0.58)] active:scale-[0.98]"
           >
             Finalize Payment
           </button>
@@ -675,7 +716,10 @@ function PaymentStep({
     >
       <div className="lg:col-span-8">
         <div className={[glassCard, 'p-6 sm:p-7'].join(' ')}>
-          <h2 className="text-lg font-bold mb-4">Select Payment</h2>
+          <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
+            Payment method
+          </p>
+          <h2 className="mb-4 text-xl font-semibold text-white">Select Payment</h2>
           <div className="space-y-4">
             <PaymentOption
               title="Pay Online"
@@ -698,25 +742,28 @@ function PaymentStep({
       </div>
       <div className="lg:col-span-4">
         <div className={[glassCard, 'p-6'].join(' ')}>
-          <h3 className="font-bold mb-4">Final Review</h3>
-          <div className="space-y-2 text-sm mb-6">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FBBF24]">
+            Final review
+          </p>
+          <h3 className="mb-4 mt-3 text-lg font-semibold text-white">Order totals</h3>
+          <div className="mb-6 space-y-3 text-sm text-[var(--freshiby-text-secondary)]">
             <div className="flex justify-between">
               <span>Subtotal</span>
-              <span>{money(subtotal)}</span>
+              <span className="font-medium text-white">{money(subtotal)}</span>
             </div>
             <div className="flex justify-between">
               <span>Delivery</span>
-              <span>{money(deliveryFee)}</span>
+              <span className="font-medium text-white">{money(deliveryFee)}</span>
             </div>
-            <div className="flex justify-between font-bold text-lg pt-2 border-t">
+            <div className="flex justify-between border-t border-[var(--freshiby-border)] pt-3 text-lg font-semibold text-white">
               <span>Total</span>
-              <span>{money(total)}</span>
+              <span className="text-[#22C55E]">{money(total)}</span>
             </div>
           </div>
           <button
             onClick={placeOrder}
             disabled={placingOrder}
-            className="w-full rounded-full bg-gradient-to-r from-orange-500 to-orange-600 py-4 text-sm font-bold text-white shadow-xl flex items-center justify-center gap-2"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[linear-gradient(135deg,#22C55E_0%,#16A34A_100%)] px-5 text-sm font-medium text-white shadow-[0_18px_40px_-24px_rgba(34,197,94,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_24px_44px_-24px_rgba(34,197,94,0.58)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {placingOrder ? <Loader2 className="animate-spin h-5 w-5" /> : 'Pay & Place Order'}
           </button>
@@ -812,6 +859,53 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
   const [savingAddress, setSavingAddress] = useState(false)
   const [deletingAddressId, setDeletingAddressId] = useState<string | null>(null)
 
+  const resolveStoredEtaMinutes = useCallback(async (latitude: number, longitude: number) => {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null
+
+    try {
+      const response = await fetch(`/api/stores/nearest-eta?lat=${latitude}&lon=${longitude}`, {
+        cache: 'no-store',
+      })
+      const payload = (await response.json().catch(() => null)) as { etaMinutes?: number | null } | null
+
+      return typeof payload?.etaMinutes === 'number' && Number.isFinite(payload.etaMinutes)
+        ? Math.max(1, Math.round(payload.etaMinutes))
+        : null
+    } catch {
+      return null
+    }
+  }, [])
+
+  const syncStoredLocation = useCallback(
+    async (input: {
+      fullAddress: string
+      city: string
+      state: string
+      pincode: string
+      latitude: number
+      longitude: number
+    }) => {
+      if (!Number.isFinite(input.latitude) || !Number.isFinite(input.longitude)) return
+
+      const etaMinutes = await resolveStoredEtaMinutes(input.latitude, input.longitude)
+
+      persistStoredLocation(
+        {
+          short: buildShortLocationLabel(input.fullAddress, input.city, input.pincode),
+          fullAddress: input.fullAddress,
+          city: input.city,
+          state: input.state,
+          lat: input.latitude,
+          lon: input.longitude,
+          pincode: input.pincode,
+          etaMinutes,
+        },
+        etaMinutes,
+      )
+    },
+    [resolveStoredEtaMinutes],
+  )
+
   useEffect(() => {
     const pincode = postalCode.replace(/[^\d]/gu, '')
 
@@ -882,6 +976,24 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
   }, [postalCode])
 
   useEffect(() => {
+    const stored = readStoredLocation().location
+    if (!stored) return
+
+    setFullAddress((prev) => (prev.trim() ? prev : stored.fullAddress?.trim() || stored.short))
+    setCity((prev) => (prev.trim() ? prev : stored.city || prev))
+    setStateName((prev) => (prev.trim() ? prev : stored.state?.trim() || prev))
+    setPostalCode((prev) => (prev.replace(/[^\d]/gu, '').length === 6 ? prev : stored.pincode.replace(/[^\d]/gu, '').slice(0, 6)))
+    setLocation((prev) => {
+      if (Number.isFinite(prev.lat) && Number.isFinite(prev.lng) && !(prev.lat === 18.5204 && prev.lng === 73.8567)) {
+        return prev
+      }
+
+      return { lat: stored.lat, lng: stored.lon }
+    })
+    setMapZoom((prev) => (prev >= 15 ? prev : 15))
+  }, [])
+
+  useEffect(() => {
     let active = true
     setAddressesLoading(true)
     setAddressesError(null)
@@ -930,7 +1042,7 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
   }
 
   const glassCard =
-    'relative overflow-hidden rounded-[18px] border border-white/70 bg-white/60 shadow-[0_36px_90px_-60px_rgba(10,7,3,0.25)] backdrop-blur-[20px] dark:border-white/10 dark:bg-white/5 dark:shadow-[0_36px_90px_-60px_rgba(0,0,0,0.65)]'
+    'relative overflow-hidden rounded-[18px] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] shadow-[0_36px_90px_-60px_rgba(0,0,0,0.54)] backdrop-blur-[20px]'
 
   const handleMapSearchResolve = (data: GeoSearchResponse) => {
     setMapZoom(16)
@@ -1002,6 +1114,14 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
     setPostalCode(address.pincode.replace(/[^\d]/gu, '').slice(0, 6))
     setLocation({ lat: address.latitude, lng: address.longitude })
     setMapZoom(16)
+    void syncStoredLocation({
+      fullAddress: address.fullAddress,
+      city: address.city,
+      state: address.state,
+      pincode: address.pincode,
+      latitude: address.latitude,
+      longitude: address.longitude,
+    })
     toast.success('Address applied.')
   }
 
@@ -1079,6 +1199,14 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
 
       setSavedAddresses(Array.isArray(data?.addresses) ? data?.addresses : [])
       setAddressesError(null)
+      void syncStoredLocation({
+        fullAddress: payload.fullAddress,
+        city: payload.city,
+        state: payload.state,
+        pincode: payload.pincode,
+        latitude,
+        longitude,
+      })
       toast.success('Address saved.')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to save address.'
@@ -1173,6 +1301,14 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
 
       toast.success('Order placed successfully (Cash on Delivery).')
       dispatch(clearCart())
+      void syncStoredLocation({
+        fullAddress: fullAddress.trim(),
+        city: city.trim(),
+        state: stateName.trim(),
+        pincode: postalCode.trim(),
+        latitude: location.lat,
+        longitude: location.lng,
+      })
 
       const groupId = payload?.groupId ? String(payload.groupId) : null
       const orderId = payload?._id ? String(payload._id) : null
@@ -1245,6 +1381,15 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
         throw new Error('Stripe session URL missing.')
       }
 
+      void syncStoredLocation({
+        fullAddress: fullAddress.trim(),
+        city: city.trim(),
+        state: stateName.trim(),
+        pincode: postalCode.trim(),
+        latitude: location.lat,
+        longitude: location.lng,
+      })
+
       toast.loading('Redirecting to Stripe...', { id: 'stripe_redirect' })
       window.location.assign(url)
     } catch (error) {
@@ -1278,16 +1423,16 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
     <div
       className={[
         fontClassName,
-        'relative min-h-[100svh] w-full overflow-hidden text-[#1b1208] dark:text-white',
+        'relative min-h-[100svh] w-full overflow-hidden bg-[var(--color-bg-page)] text-white',
       ]
         .filter(Boolean)
         .join(' ')}
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -left-40 top-[-120px] h-[520px] w-[520px] rounded-full bg-gradient-to-br from-[#FF7A00]/28 via-[#FF9F2E]/16 to-transparent blur-3xl" />
-        <div className="absolute -right-48 top-10 h-[560px] w-[560px] rounded-full bg-gradient-to-br from-[#FFB347]/18 via-[#FF9F2E]/12 to-transparent blur-3xl" />
-        <div className="absolute bottom-[-220px] left-[18%] h-[560px] w-[560px] rounded-full bg-gradient-to-br from-[#FFB347]/18 via-[#FF7A00]/10 to-transparent blur-3xl" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(15,23,42,0.14)_1px,transparent_0)] [background-size:18px_18px] opacity-[0.08] dark:bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.18)_1px,transparent_0)] dark:opacity-[0.1]" />
+        <div className="absolute -left-40 top-[-120px] h-[520px] w-[520px] rounded-full bg-[radial-gradient(circle,rgba(245,114,10,0.22)_0%,rgba(245,114,10,0.08)_38%,transparent_72%)] blur-3xl" />
+        <div className="absolute -right-48 top-10 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(34,197,94,0.18)_0%,rgba(34,197,94,0.08)_40%,transparent_72%)] blur-3xl" />
+        <div className="absolute bottom-[-220px] left-[18%] h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(251,191,36,0.14)_0%,rgba(245,114,10,0.08)_42%,transparent_74%)] blur-3xl" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,rgba(255,255,255,0.12)_1px,transparent_0)] [background-size:18px_18px] opacity-[0.06]" />
 
         <motion.div
           className="absolute right-[-70px] top-[110px] hidden opacity-[0.12] blur-[0.4px] sm:block"
@@ -1329,31 +1474,31 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
                   type="button"
                   onClick={() => step < currentStep && setCurrentStep(step)}
                   className={[
-                    'flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold transition-all duration-500',
+                    'flex h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition-all duration-500',
                     currentStep === step
-                      ? 'bg-gradient-to-r from-[#FF7A00] to-[#FF9F2E] text-white shadow-lg ring-4 ring-orange-500/20'
+                      ? 'border-[#22C55E]/36 bg-[rgba(34,197,94,0.14)] text-white shadow-[0_16px_32px_-22px_rgba(34,197,94,0.5)] ring-4 ring-[#22C55E]/12'
                       : step < currentStep
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-black/5 text-[#6b4a2b] dark:bg-white/10 dark:text-white/40',
+                        ? 'border-[#22C55E] bg-[#22C55E] text-white'
+                        : 'border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.72)] text-[var(--freshiby-text-muted)]',
                   ].join(' ')}
                 >
                   {step < currentStep ? '\u2713' : step}
                 </button>
                 <span
                   className={[
-                    'text-[10px] font-bold uppercase tracking-wider',
+                    'text-[10px] font-semibold uppercase tracking-[0.18em]',
                     currentStep === step
-                      ? 'text-orange-600 dark:text-orange-400'
-                      : 'text-[#6b4a2b]/60 dark:text-white/30',
+                      ? 'text-[#FBBF24]'
+                      : 'text-[var(--freshiby-text-muted)]',
                   ].join(' ')}
                 >
                   {label}
                 </span>
               </div>
               {step < 4 && (
-                <div className="mx-2 h-[2px] flex-1 bg-black/5 dark:bg-white/10">
+                <div className="mx-2 h-[2px] flex-1 bg-[rgba(42,61,42,0.85)]">
                   <motion.div
-                    className="h-full bg-emerald-500"
+                    className="h-full bg-[#22C55E]"
                     initial={false}
                     animate={{ width: step < currentStep ? '100%' : '0%' }}
                     transition={{ duration: 0.6 }}
@@ -1368,23 +1513,23 @@ export default function CheckoutClient({ user, fontClassName }: { user: IUser; f
           <div className="flex items-center">
             <Link
               href="/user/cart"
-              className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/60 px-4 py-2 text-sm font-semibold text-orange-900 shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:bg-white/70 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9F2E]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[#f6f9f7] dark:border-white/10 dark:bg-white/5 dark:text-white/85 dark:hover:bg-white/10 dark:focus-visible:ring-[#FFB347]/55 dark:focus-visible:ring-offset-[#0b1110]"
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.86)] px-4 py-2 text-sm font-medium text-white shadow-sm backdrop-blur transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--freshiby-border-strong)] hover:bg-[rgba(42,61,42,0.94)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]/35 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg-page)]"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 text-[#FBBF24]" />
               Back to Cart
             </Link>
           </div>
 
           <div className="text-center">
-            <h1 className="text-2xl font-extrabold tracking-[-0.04em] sm:text-3xl">Checkout</h1>
-            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#6b4a2b] dark:text-white/75">
+            <h1 className="text-2xl font-semibold tracking-[-0.04em] text-white sm:text-3xl">Checkout</h1>
+            <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#FBBF24]">
               FRESHIBY Secure Flow
             </p>
           </div>
 
           <div className="hidden items-center justify-end sm:flex">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/70 bg-white/60 px-3 py-1.5 text-[11px] font-semibold text-orange-900 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-white/85">
-              <ShieldCheck className="h-4 w-4 text-orange-900/80 dark:text-white/90" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-[var(--freshiby-border)] bg-[rgba(36,51,36,0.86)] px-3 py-1.5 text-[11px] font-semibold text-white shadow-sm backdrop-blur">
+              <ShieldCheck className="h-4 w-4 text-[#FBBF24]" />
               Encrypted checkout
             </span>
           </div>

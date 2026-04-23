@@ -4,8 +4,6 @@ import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import EditRoleMobile from "@/components/EditRoleMobile";
 import Nav from "@/components/Nav";
-import DeliveryBoyDash from "@/components/DeliveryBoyDashboard";
-import AdminWrapper from "@/components/AdminWrapper";
 import UserDashboard from "@/components/UserDashboard";
 import DeferredGeoUpdater from "@/components/DeferredGeoUpdater";
 import type { IUser } from "@/redux/userSlice";
@@ -17,7 +15,12 @@ const getErrorMessage = (error: unknown) => {
 };
 
 const normalizeRole = (role: unknown): IUser["role"] =>
-  role === "admin" || role === "user" || role === "deliveryboy" || role === "deliveryBoy"
+  role === "admin" ||
+  role === "user" ||
+  role === "deliveryboy" ||
+  role === "deliveryBoy" ||
+  role === "moderator" ||
+  role === "superadmin"
     ? role === "deliveryBoy"
       ? "deliveryboy"
       : role
@@ -27,15 +30,15 @@ function DatabaseUnavailable({ user }: { user: IUser }) {
   return (
     <>
       <Nav user={user} />
-      <main className="min-h-screen bg-[#F6F9F7] px-4 pb-16 pt-32 dark:bg-[#0b1110] sm:px-6">
-        <div className="mx-auto max-w-4xl overflow-hidden rounded-[1.75rem] border border-amber-200 bg-white/85 p-6 shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5 sm:p-8">
-          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-700/85 dark:text-amber-300/85">
+      <main className="freshiby-luxe-page min-h-screen px-4 pb-16 pt-32 sm:px-6">
+        <div className="freshiby-luxe-panel mx-auto max-w-4xl p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#FBBF24]">
             Database unavailable
           </p>
-          <h1 className="mt-3 text-2xl font-bold tracking-[-0.03em] text-[#0F3D2E] dark:text-emerald-50 sm:text-3xl">
+          <h1 className="mt-3 text-2xl font-semibold tracking-[-0.03em] text-white sm:text-3xl">
             We couldn&apos;t connect to MongoDB right now.
           </h1>
-          <p className="mt-3 text-sm leading-7 text-[#4b6357] dark:text-white/60">
+          <p className="mt-3 text-sm leading-7 text-[var(--freshiby-text-secondary)]">
             This is usually an environment issue, not a React bug. If you&apos;re using MongoDB Atlas locally, make
             sure your current IP is allowed and that <code>MONGODB_URL</code> in <code>.env.local</code> is valid.
           </p>
@@ -107,18 +110,28 @@ async function Home({ searchParams }: { searchParams?: Promise<Record<string, st
   }
 
   const plainUser = JSON.parse(JSON.stringify(user))
-  const initialSection = typeof resolvedSearchParams?.section === "string" ? resolvedSearchParams.section : undefined
+
+  if (user.role === "admin") {
+    redirect("/admin")
+  }
+
+  if (user.role === "moderator") {
+    redirect("/moderator")
+  }
+
+  if (user.role === "superadmin") {
+    redirect("/superadmin")
+  }
+
+  if (user.role === "deliveryboy" || user.role === "deliveryBoy") {
+    redirect("/delivery")
+  }
+
   return (
     <>
       <DeferredGeoUpdater userId={String(plainUser._id)} role={normalizeRole(plainUser.role)} />
-      {user.role == "admin" ? (
-        <AdminWrapper user={plainUser} initialSection={initialSection} />
-      ) : (
-        <>
-          <Nav user={plainUser} />
-          {user.role == "user" ? <UserDashboard /> : <DeliveryBoyDash />}
-        </>
-      )}
+      <Nav user={plainUser} />
+      <UserDashboard />
     </>
   )
 }

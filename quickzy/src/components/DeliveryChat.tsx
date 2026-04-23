@@ -30,7 +30,7 @@ type DeliveryChatProps = {
   viewerId: string
   viewerName: string
   viewerImage?: string
-  viewerRole?: 'user' | 'deliveryboy' | 'admin'
+  viewerRole?: 'user' | 'deliveryboy' | 'admin' | 'moderator' | 'superadmin'
   customerName?: string
   customerMobile?: string
 }

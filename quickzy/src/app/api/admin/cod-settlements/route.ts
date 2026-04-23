@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { syncCodSettlements } from '@/lib/codSettlements'
 import connectDB from '@/lib/db'
+import { isAdminOrAbove } from '@/lib/rbac'
 import CodSettlement from '@/models/codSettlement.model'
 import mongoose from 'mongoose'
 
@@ -14,8 +15,13 @@ import mongoose from 'mongoose'
 export async function GET() {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const storeId = session?.user?.id
+    if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) {
+      return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
 
     await connectDB()
@@ -23,9 +29,11 @@ export async function GET() {
     // Sync: ensure every delivered COD order has a settlement record
     await syncCodSettlements()
 
+    const storeObjectId = new mongoose.Types.ObjectId(storeId)
+
     // Pending settlements grouped by delivery boy
     const pendingByBoy = await CodSettlement.aggregate([
-      { $match: { status: 'pending' } },
+      { $match: { status: 'pending', store: storeObjectId } },
       {
         $group: {
           _id: '$deliveryBoy',
@@ -64,7 +72,7 @@ export async function GET() {
     ])
 
     // Recently collected (last 20)
-    const recentlyCollected = await CodSettlement.find({ status: 'collected' })
+    const recentlyCollected = await CodSettlement.find({ status: 'collected', store: storeObjectId })
       .sort({ collectedAt: -1 })
       .limit(20)
       .populate('deliveryBoy', 'name mobile')
@@ -149,21 +157,27 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
-    if (session?.user?.role !== 'admin') {
+    if (!isAdminOrAbove(session?.user?.role)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const storeId = session?.user?.id
+    if (!storeId || !mongoose.Types.ObjectId.isValid(storeId)) {
+      return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
     }
 
     await connectDB()
 
     const body = await request.json()
-    const adminId = new mongoose.Types.ObjectId(session.user.id)
+    const adminId = new mongoose.Types.ObjectId(storeId)
+    const storeObjectId = new mongoose.Types.ObjectId(storeId)
     const notes = typeof body.notes === 'string' ? body.notes.trim() : ''
     const now = new Date()
 
     if (body.settlementId) {
       // Mark single settlement
       const settlement = await CodSettlement.findOneAndUpdate(
-        { _id: body.settlementId, status: 'pending' },
+        { _id: body.settlementId, status: 'pending', store: storeObjectId },
         {
           status: 'collected',
           collectedAt: now,
@@ -190,7 +204,7 @@ export async function POST(request: NextRequest) {
       // Mark all pending for a delivery boy
       const deliveryBoyId = new mongoose.Types.ObjectId(body.deliveryBoyId)
       const result = await CodSettlement.updateMany(
-        { deliveryBoy: deliveryBoyId, status: 'pending' },
+        { deliveryBoy: deliveryBoyId, status: 'pending', store: storeObjectId },
         {
           status: 'collected',
           collectedAt: now,

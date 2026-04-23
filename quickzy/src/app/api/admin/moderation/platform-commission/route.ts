@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/auth'
 import { isPlatformAdmin } from '@/lib/marketplace/permissions'
 import { getPlatformCommissionPercent, setPlatformCommissionPercent } from '@/lib/marketplace/settings'
+import { isAdminOrAbove } from '@/lib/rbac'
 import { ValidationError } from '@/lib/marketplace/validators'
 
 export async function GET() {
@@ -11,7 +12,7 @@ export async function GET() {
     const adminId = session?.user?.id
     const role = session?.user?.role
     if (!adminId) return NextResponse.json({ message: 'Unauthenticated' }, { status: 401 })
-    if (role !== 'admin') return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
+    if (!isAdminOrAbove(role)) return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     if (!isPlatformAdmin(session)) return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
 
     const percent = await getPlatformCommissionPercent()
@@ -27,7 +28,7 @@ export async function PATCH(request: NextRequest) {
     const adminId = session?.user?.id
     const role = session?.user?.role
     if (!adminId) return NextResponse.json({ message: 'Unauthenticated' }, { status: 401 })
-    if (role !== 'admin') return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
+    if (!isAdminOrAbove(role)) return NextResponse.json({ message: 'Unauthorized access' }, { status: 403 })
     if (!isPlatformAdmin(session)) return NextResponse.json({ message: 'Forbidden' }, { status: 403 })
 
     const payload = (await request.json().catch(() => null)) as { percent?: unknown } | null

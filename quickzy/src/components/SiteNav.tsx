@@ -1,16 +1,18 @@
 import { auth } from '@/auth'
 import connectDB from '@/lib/db'
 import User from '@/models/user.model'
-import type { IUser } from '@/redux/userSlice'
+import { normalizeRole } from '@/lib/rbac'
+import type { Role } from '@/lib/rbac'
 
 import Nav from './Nav'
 
-const normalizeRole = (role: unknown): IUser['role'] =>
-  role === 'admin' || role === 'user' || role === 'deliveryboy' || role === 'deliveryBoy'
-    ? role === 'deliveryBoy'
-      ? 'deliveryboy'
-      : role
-    : 'user'
+interface IUser {
+  _id?: string
+  name: string
+  email: string
+  role: Role
+  image?: string
+}
 
 const fallbackUserFromSession = (sessionUser: {
   id: string

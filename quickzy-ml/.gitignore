@@ -1,8 +1,6 @@
-# Environment variables
 .env
 .env.*
 !.env.example
-
 # Virtual Environments
 .venv
 venv/
