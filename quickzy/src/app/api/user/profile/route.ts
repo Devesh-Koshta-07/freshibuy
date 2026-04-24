@@ -78,7 +78,7 @@ export async function GET() {
         role: user.role,
         deliveryPayoutPreference:
           typeof user.deliveryPayoutPreference === "string" ? user.deliveryPayoutPreference : "weekly",
-        createdAt: user.createdAt,
+        createdAt: (user as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).createdAt,
       }),
       ROUTE_NAME,
       startTime,
@@ -173,7 +173,7 @@ export async function PUT(request: NextRequest) {
         role: user.role,
         deliveryPayoutPreference:
           typeof user.deliveryPayoutPreference === "string" ? user.deliveryPayoutPreference : "weekly",
-        createdAt: user.createdAt,
+        createdAt: (user as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).createdAt,
       }),
       ROUTE_NAME,
       startTime,

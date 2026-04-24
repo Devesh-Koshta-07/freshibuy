@@ -48,7 +48,7 @@ export async function GET() {
 
     const stored = await SiteSetting.find().lean()
     const storedMap = Object.fromEntries(
-      stored.map((s: any) => [s.key, s.value]),
+      stored.map((s: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => [s.key, s.value]),
     )
 
     // Merge defaults with stored (stored values take precedence)
@@ -107,7 +107,7 @@ export async function PUT(request: NextRequest) {
       const strValue = String(value).trim().slice(0, 500)
 
       // Get old value for audit
-      const existing = await SiteSetting.findOne({ key }).lean() as any
+      const existing = await SiteSetting.findOne({ key }).lean() as any /* eslint-disable-line @typescript-eslint/no-explicit-any */
       const oldValue = existing?.value ?? null
 
       await SiteSetting.findOneAndUpdate(

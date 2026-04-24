@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { AlertTriangle, ArrowLeft, ChevronDown, ChevronUp, Flame, MapPin, MessageCircle, ShieldAlert, ShoppingBag, Sparkles, Tag, Store, Snowflake, BadgeCheck, Package } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronDown, ChevronUp, Flame, MapPin, MessageCircle, ShieldAlert, ShoppingBag, Sparkles, Tag, Store, Snowflake, BadgeCheck, Package, RefreshCcw, ThumbsUp, ThumbsDown, MessageSquare, Share2, Calendar, User as UserIcon, Loader2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 import { getBlurDataURL, getOptimizedImageUrl } from '@/lib/image'

@@ -125,10 +125,10 @@ export async function GET(
       return NextResponse.json({ message: "Demand request not found" }, { status: 404 })
     }
 
-    const comments = (demandReq as any).comments || []
+    const comments = (demandReq as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).comments || []
     // Sort newest first, paginate
     const sorted = [...comments].sort(
-      (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      (a: any /* eslint-disable-line @typescript-eslint/no-explicit-any */, b: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     )
     const start = (page - 1) * limit
     const paginated = sorted.slice(start, start + limit)

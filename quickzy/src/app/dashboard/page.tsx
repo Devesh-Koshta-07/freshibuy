@@ -123,7 +123,7 @@ async function Home({ searchParams }: { searchParams?: Promise<Record<string, st
     redirect("/superadmin")
   }
 
-  if (user.role === "deliveryboy" || user.role === "deliveryBoy") {
+  if (user.role === "deliveryboy" || (user.role as string) === "deliveryBoy") {
     redirect("/delivery")
   }
 

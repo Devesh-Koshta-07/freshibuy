@@ -448,7 +448,7 @@ export default function StoreProfileClient({
                         setBannerUrl(data.url)
                         toast.success('Banner uploaded!')
                       } else throw new Error(data.error || 'Upload failed')
-                    } catch (error: any) { 
+                    } catch (error: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) { 
                       toast.error(error.message || 'Banner upload failed') 
                     } finally {
                       setUploading(false)

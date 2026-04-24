@@ -44,8 +44,6 @@ const creditWalletSchema = new mongoose.Schema<ICreditWallet>(
   { timestamps: true },
 )
 
-creditWalletSchema.index({ user: 1 }, { unique: true })
-
 const CreditWallet =
   mongoose.models.CreditWallet || mongoose.model<ICreditWallet>('CreditWallet', creditWalletSchema)
 

@@ -252,10 +252,8 @@ isBlocked: { type: Boolean, default: false }
 
 },{timestamps: true})
 userSchema.index({location:"2dsphere"})
-userSchema.index({username: 1}, {unique: true, sparse: true})
 
 delete mongoose.models.User;
-delete mongoose.connection.models["User"];
 
 const User = mongoose.model("User", userSchema);
 export default User

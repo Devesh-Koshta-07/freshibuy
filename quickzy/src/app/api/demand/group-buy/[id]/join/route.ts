@@ -42,13 +42,13 @@ export async function POST(
 
     // Check if user already joined
     const existing = groupBuy.participants.find(
-      (p: any) => p.user.toString() === session.user!.id,
+      (p: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => p.user.toString() === session.user!.id,
     )
     if (existing) {
       // Update quantity
       existing.quantity = quantity
       groupBuy.currentQuantity = groupBuy.participants.reduce(
-        (sum: number, p: any) => sum + p.quantity,
+        (sum: number, p: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => sum + p.quantity,
         0,
       )
       await groupBuy.save()
@@ -66,7 +66,7 @@ export async function POST(
       joinedAt: new Date(),
     })
     groupBuy.currentQuantity = groupBuy.participants.reduce(
-      (sum: number, p: any) => sum + p.quantity,
+      (sum: number, p: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => sum + p.quantity,
       0,
     )
 

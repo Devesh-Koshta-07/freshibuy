@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { CheckCircle2, Clock3, Edit3, FileText, Loader2, Upload, X } from 'lucide-react'
@@ -47,6 +47,14 @@ type ListingItem = {
 }
 
 export default function ListingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <ListingsPageContent />
+    </Suspense>
+  )
+}
+
+function ListingsPageContent() {
   const searchParams = useSearchParams()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [form, setForm] = useState({

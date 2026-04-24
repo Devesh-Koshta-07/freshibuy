@@ -14,7 +14,7 @@ export async function GET() {
       return NextResponse.json({ message: "Unauthenticated" }, { status: 401 });
     }
 
-    const stores = (await User.find({ role: "admin" }).select("name image storeProfile").lean()) as Array<
+    const stores = (await User.find({ role: "admin" }).select("name image storeProfile").lean()) as unknown as Array<
       Record<string, unknown>
     >;
 

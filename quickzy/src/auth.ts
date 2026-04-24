@@ -108,7 +108,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         // Upsert user in MongoDB
         await connectDB()
-        let user = await User.findOne({ email: normalizedEmail })
+        let user: any = await User.findOne({ email: normalizedEmail })
 
         if (!user) {
           const username = await generateUniqueUsername(normalizedEmail.split("@")[0])
@@ -117,7 +117,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             name: normalizedEmail.split("@")[0],
             username,
             role: "user",
-            isVerified: true,
             authProvider: "otp",
             password: Math.random().toString(36).substring(7),
           })
@@ -157,8 +156,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       try {
         if (account?.provider === "google") {
           await connectDB()
-          // Use .lean() to get raw MongoDB document — bypasses cached Mongoose defaults
-          let dbUser = await User.findOne({ email: user.email }).lean()
+          let dbUser = await User.findOne({ email: user.email }).lean() as any
 
           if (dbUser) {
             // ── Auth provider conflict: credentials user trying Google login ──
@@ -183,13 +181,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             }
           } else {
             // New user via Google — create with auto-generated username
-            const baseName = (user.name || user.email?.split("@")[0] || "user")
+            const baseName = (user.name || user.email?.split("@")[0] || "user") as string
             const username = await generateUniqueUsername(baseName)
 
             dbUser = await User.create({
-              name: user.name,
-              email: user.email,
-              image: user.image,
+              name: user.name || "",
+              email: user.email || "",
+              image: user.image || undefined,
               username,
               authProvider: "google",
               password: Math.random().toString(36).substring(7),

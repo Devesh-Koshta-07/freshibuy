@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       .limit(limit)
       .lean()
 
-    const results = (stores as Record<string, unknown>[]).map((u) => {
+    const results = (stores as unknown as Record<string, unknown>[]).map((u) => {
       const profile = (u.storeProfile ?? {}) as Record<string, unknown>
       return {
         _id: u._id,

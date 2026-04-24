@@ -94,7 +94,7 @@ const loadPublicCatalogItems = async (): Promise<DashboardCatalogItem[]> => {
   const storeDocs = storeIds.length
     ? ((await User.find({ _id: { $in: storeIds } })
         .select('name image storeProfile')
-        .lean()) as Array<Record<string, unknown>>)
+        .lean()) as unknown as Array<Record<string, unknown>>)
     : []
 
   const storeById = new Map<string, StoreInfo>()

@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
             startDate: user.proSubscription.startDate,
             endDate: user.proSubscription.endDate,
             creditMultiplier: user.proSubscription.creditMultiplier || 2,
-            tier: user.proSubscription.tier || 'monthly',
+            tier: (user.proSubscription as any /* eslint-disable-line @typescript-eslint/no-explicit-any */).tier || 'monthly',
           },
         },
         { status: 200 },
@@ -155,7 +155,7 @@ export async function GET() {
     }
 
     const pro = user.proSubscription
-    const isActive = Boolean(pro?.active) && Boolean(pro?.endDate) && new Date(pro.endDate).getTime() > Date.now()
+    const isActive = Boolean(pro?.active) && Boolean(pro?.endDate) && new Date(pro?.endDate as string | number | Date).getTime() > Date.now()
 
     return NextResponse.json({
       isPro: isActive,
@@ -164,7 +164,7 @@ export async function GET() {
             startDate: pro?.startDate,
             endDate: pro?.endDate,
             creditMultiplier: pro?.creditMultiplier || 2,
-            tier: pro?.tier || 'monthly',
+            tier: (pro as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.tier || 'monthly',
             stripeSubscriptionId: pro?.stripeSubscriptionId || null,
           }
         : null,

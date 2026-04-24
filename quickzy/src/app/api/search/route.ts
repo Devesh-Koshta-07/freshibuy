@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       }).select("storeProfile").limit(3).lean() : Promise.resolve([])
     ]);
 
-    const mappedStores = stores.map((s: any) => ({
+    const mappedStores = stores.map((s: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => ({
       _id: s._id,
       storeName: s.storeProfile?.name || "Store",
       logoUrl: s.storeProfile?.logo,

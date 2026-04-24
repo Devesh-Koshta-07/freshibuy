@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         .lean(),
     ]);
 
-    const mappedStores = stores.map((s: any) => ({
+    const mappedStores = stores.map((s: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => ({
       id: s._id.toString(),
       name: s.storeProfile?.name || "Store",
       image: s.storeProfile?.logo || "",

@@ -104,7 +104,7 @@ const loadStores = async (storeIds: string[]) => {
 
   const storeDocs = (await User.find({ _id: { $in: storeIds } })
     .select("name image storeProfile")
-    .lean()) as Array<Record<string, unknown>>;
+    .lean()) as unknown as Array<Record<string, unknown>>;
 
   const storeMap = new Map<string, StoreSummary>();
   for (const store of storeDocs) {

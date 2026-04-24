@@ -110,7 +110,7 @@ export const syncFreshibyCart = async (incomingItems: FreshibyCartMutationItem[]
   const storeDocs = storeIds.length
     ? ((await User.find({ _id: { $in: storeIds } })
         .select("name storeProfile")
-        .lean()) as Array<Record<string, unknown>>)
+        .lean()) as unknown as Array<Record<string, unknown>>)
     : [];
 
   const storeMap = new Map<string, string>();

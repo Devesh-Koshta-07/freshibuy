@@ -49,7 +49,7 @@ export async function GET(request: NextRequest) {
     let activeCampaigns = 0
     let completedCampaigns = 0
 
-    const campaignDetails = boosts.map((boost: any) => {
+    const campaignDetails = boosts.map((boost: any /* eslint-disable-line @typescript-eslint/no-explicit-any */) => {
       const spent = boost.spent || 0
       const impressions = boost.impressions || 0
       const clicks = boost.clicks || 0

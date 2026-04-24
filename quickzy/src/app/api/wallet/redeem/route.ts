@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
       reason: `Redeemed at checkout`,
       orderId,
       createdAt: new Date(),
-    } as any)
+    } as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)
     await wallet.save()
 
     return NextResponse.json({

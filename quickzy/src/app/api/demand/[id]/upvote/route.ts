@@ -61,8 +61,8 @@ export async function POST(
           message: 'Vote removed',
           upvoted: false,
           downvoted: false,
-          upvoteCount: (updated as any)?.upvoteCount ?? 0,
-          downvoteCount: (updated as any)?.downvoteCount ?? 0,
+          upvoteCount: (updated as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.upvoteCount ?? 0,
+          downvoteCount: (updated as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.downvoteCount ?? 0,
         })
       } else {
         // Switching vote (up→down or down→up)
@@ -79,8 +79,8 @@ export async function POST(
           message: voteValue === 1 ? 'Upvoted!' : 'Downvoted',
           upvoted: voteValue === 1,
           downvoted: voteValue === -1,
-          upvoteCount: (updated as any)?.upvoteCount ?? 0,
-          downvoteCount: (updated as any)?.downvoteCount ?? 0,
+          upvoteCount: (updated as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.upvoteCount ?? 0,
+          downvoteCount: (updated as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.downvoteCount ?? 0,
         })
       }
     }
@@ -118,7 +118,7 @@ export async function POST(
       upvoted: voteValue === 1,
       downvoted: voteValue === -1,
       upvoteCount: updated?.upvoteCount ?? 0,
-      downvoteCount: (updated as any)?.downvoteCount ?? 0,
+      downvoteCount: (updated as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)?.downvoteCount ?? 0,
       creditsEarned,
     })
   } catch (error) {

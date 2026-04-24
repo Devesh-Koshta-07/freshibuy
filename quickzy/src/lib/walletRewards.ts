@@ -23,7 +23,7 @@ export async function awardPlatformCredits({
   const proActive =
     Boolean(user?.proSubscription?.active) &&
     Boolean(user?.proSubscription?.endDate) &&
-    new Date(user.proSubscription.endDate).getTime() > Date.now()
+    new Date(user?.proSubscription?.endDate as string | number | Date).getTime() > Date.now()
 
   const multiplier = proActive ? Math.max(2, Number(user?.proSubscription?.creditMultiplier ?? 2)) : 1
   const creditedAmount = normalizedAmount * multiplier

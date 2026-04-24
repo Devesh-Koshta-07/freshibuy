@@ -179,7 +179,7 @@ export default function WalletPage() {
 
   return (
     <>
-      <Nav user={navUser} />
+      <Nav user={navUser as any} />
       <div className="freshiby-luxe-page min-h-screen px-4 pb-20 pt-24 sm:px-6">
         <div className="mx-auto max-w-4xl space-y-8">
         {/* Header */}

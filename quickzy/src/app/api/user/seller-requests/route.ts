@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
     const storeIds = Array.from(new Set(docs.map((doc) => (doc.store ? String(doc.store) : '')).filter(Boolean)))
 
     const storeDocs = storeIds.length
-      ? ((await User.find({ _id: { $in: storeIds } }).select('name image storeProfile').lean()) as Array<Record<string, unknown>>)
+      ? ((await User.find({ _id: { $in: storeIds } }).select('name image storeProfile').lean()) as unknown as Array<Record<string, unknown>>)
       : []
 
     const storeById = new Map<string, { name: string; logo?: string }>()

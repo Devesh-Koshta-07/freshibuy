@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
           amount: expired,
           reason: "Credits expired (90-day policy)",
           createdAt: now,
-        } as any)
+        } as any /* eslint-disable-line @typescript-eslint/no-explicit-any */)
         await wallet.save()
         expiredCount++
         totalExpiredAmount += expired

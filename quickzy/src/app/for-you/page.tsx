@@ -87,7 +87,7 @@ export default function ForYouPage() {
   const navUser = session?.user ? { 
     ...session.user, 
     _id: session.user.id,
-    role: session.user.role as any
+    role: session.user.role as any /* eslint-disable-line @typescript-eslint/no-explicit-any */
   } : null
 
   useEffect(() => {

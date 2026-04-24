@@ -1,0 +1,11 @@
+﻿src/app/api/store/search/route.ts(37,22): error TS2352: Conversion of type '(IUser & Required<{ _id: ObjectId; }> & { __v: number; })[]' to type 'Record<string, unknown>[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }' is not comparable to type 'Record<string, unknown>'.
+    Index signature for type 'string' is missing in type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }'.
+src/app/api/user/groceries/route.ts(131,10): error TS2352: Conversion of type '(IUser & Required<{ _id: ObjectId; }> & { __v: number; })[]' to type 'Record<string, unknown>[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }' is not comparable to type 'Record<string, unknown>'.
+    Index signature for type 'string' is missing in type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }'.
+src/app/api/user/order/route.ts(151,38): error TS2352: Conversion of type '(IUser & Required<{ _id: ObjectId; }> & { __v: number; })[]' to type 'Record<string, unknown>[]' may be a mistake because neither type sufficiently overlaps with the other. If this was intentional, convert the expression to 'unknown' first.
+  Type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }' is not comparable to type 'Record<string, unknown>'.
+    Index signature for type 'string' is missing in type 'IUser & Required<{ _id: ObjectId; }> & { __v: number; }'.
+src/app/api/user/pro/subscribe/route.ts(74,40): error TS2339: Property 'tier' does not exist on type '{ active?: boolean | undefined; startDate?: Date | undefined; endDate?: Date | undefined; creditMultiplier?: number | undefined; stripeSessionId?: string | undefined; stripeSubscriptionId?: string | undefined; }'.
+src/app/dashboard/page.tsx(126,38): error TS2367: This comparison appears to be unintentional because the types '"user"' and '"deliveryBoy"' have no overlap.

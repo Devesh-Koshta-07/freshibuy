@@ -150,7 +150,7 @@ export async function POST(request:NextRequest) {
                    const storeIds = [...new Set(resolved.orders.map((o) => String(o.store)))];
                    const storeDocs = await User.find({ _id: { $in: storeIds } })
                         .select("storeProfile")
-                        .lean() as Array<Record<string, unknown>>;
+                        .lean() as unknown as Array<Record<string, unknown>>;
 
                    if (storeDocs.length > 0) {
                         const storeProfile = (storeDocs[0].storeProfile ?? {}) as Record<string, unknown>;

@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
 
     const authorIds = Array.from(new Set(docs.map((doc) => (doc.author ? String(doc.author) : '')).filter(Boolean)))
     const authors = authorIds.length
-      ? ((await User.find({ _id: { $in: authorIds } }).select('name image').lean()) as Array<Record<string, unknown>>)
+      ? ((await User.find({ _id: { $in: authorIds } }).select('name image').lean()) as unknown as Array<Record<string, unknown>>)
       : []
 
     const authorById = new Map<string, Record<string, unknown>>()

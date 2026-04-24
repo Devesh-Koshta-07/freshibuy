@@ -29,7 +29,7 @@ interface IUser {
   password?: string;
   mobile?: string;
   role: Role
-  image?: string;
+  image?: string | null;
 }
 
 type AdminSidebarActivity = {
@@ -986,7 +986,13 @@ function Nav({
   )
 }
 
-export default Nav
+export default function SuspenseNav(props: React.ComponentProps<typeof Nav>) {
+  return (
+    <React.Suspense fallback={null}>
+      <Nav {...props} />
+    </React.Suspense>
+  )
+}
 
 
 
