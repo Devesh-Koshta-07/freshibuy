@@ -17,6 +17,7 @@ import {
   Route,
   Store,
   User2,
+  XCircle,
 } from 'lucide-react'
 
 import DeliveryChat from '@/components/DeliveryChat'
@@ -276,6 +277,13 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
   const [otpError, setOtpError] = useState('')
   const [otpSuccess, setOtpSuccess] = useState(false)
   const [otpSubmitting, setOtpSubmitting] = useState(false)
+
+  // Cancel order with OTP states
+  const [cancelOtpSent, setCancelOtpSent] = useState(false)
+  const [cancelOtpInput, setCancelOtpInput] = useState('')
+  const [cancelError, setCancelError] = useState('')
+  const [cancelSubmitting, setCancelSubmitting] = useState(false)
+  const [showCancelModal, setShowCancelModal] = useState(false)
   
   // Redirect to dashboard when OTP verification is successful
   useEffect(() => {
@@ -533,6 +541,55 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
       }
     }
    
+   // Derive orderId early so cancel handlers can reference it
+   const _primaryStop = routePlan?.stops[0] ?? null
+   const orderId = safeText(_primaryStop?.orderId) || safeText(assignment?.order?._id) || safeText(assignment?._id)
+
+   const handleRequestCancelOtp = async () => {
+     if (!orderId) return
+     setCancelSubmitting(true)
+     setCancelError('')
+     try {
+       const res = await fetch('/api/delivery/cancel-order', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         credentials: 'include',
+         body: JSON.stringify({ action: 'request-otp', orderId }),
+       })
+       const data = await res.json()
+       if (!res.ok) throw new Error(data.message || 'Failed to request cancellation OTP')
+       setCancelOtpSent(true)
+     } catch (err) {
+       setCancelError(err instanceof Error ? err.message : 'Failed to request OTP')
+     } finally {
+       setCancelSubmitting(false)
+     }
+   }
+
+   const handleConfirmCancel = async () => {
+     if (!orderId || cancelOtpInput.length !== 6) return
+     setCancelSubmitting(true)
+     setCancelError('')
+     try {
+       const res = await fetch('/api/delivery/cancel-order', {
+         method: 'POST',
+         headers: { 'Content-Type': 'application/json' },
+         credentials: 'include',
+         body: JSON.stringify({ action: 'confirm', orderId, otp: cancelOtpInput }),
+       })
+       const data = await res.json()
+       if (!res.ok) throw new Error(data.message || 'Failed to cancel order')
+       setShowCancelModal(false)
+       setCancelOtpSent(false)
+       setCancelOtpInput('')
+       void fetchCurrentAssignment()
+     } catch (err) {
+       setCancelError(err instanceof Error ? err.message : 'Cancellation failed')
+     } finally {
+       setCancelSubmitting(false)
+     }
+   }
+
    const primaryStop = routePlan?.stops[0] ?? null
    const customerLocation = primaryStop?.destination
      ? {
@@ -549,7 +606,6 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
          }
        : null
 
-  const orderId = safeText(primaryStop?.orderId) || safeText(assignment?.order?._id) || safeText(assignment?._id)
   const orderNumber = orderId ? orderNumberFromId(orderId) : 'Active delivery'
   const customerName = safeText(primaryStop?.customerName) || safeText(assignment?.order?.user?.name) || safeText(assignment?.order?.address?.fullName) || 'Freshiby Customer'
   const mobile = safeText(primaryStop?.mobile) || safeText(assignment?.order?.user?.mobile) || safeText(assignment?.order?.address?.mobile) || 'N/A'
@@ -1048,8 +1104,114 @@ export default function CurrentOrderClient({ viewer }: CurrentOrderClientProps) 
                     <Route className="h-4 w-4" />
                     Refresh delivery
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelModal(true)}
+                    className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-800 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-red-500/15 dark:border-red-400/20 dark:text-red-200 dark:hover:bg-red-500/12"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Cancel Order
+                  </button>
                 </div>
               </div>
+
+              {/* Cancel Order OTP Modal */}
+              <AnimatePresence>
+                {showCancelModal && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm px-4"
+                    onClick={(e) => { if (e.target === e.currentTarget) { setShowCancelModal(false); setCancelOtpSent(false); setCancelOtpInput(''); setCancelError('') } }}
+                  >
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.92, y: 20 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.92, y: 20 }}
+                      transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+                      className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-white/35 bg-white/95 p-8 shadow-2xl backdrop-blur-2xl dark:border-white/10 dark:bg-[#0f1814]/95"
+                    >
+                      <button
+                        onClick={() => { setShowCancelModal(false); setCancelOtpSent(false); setCancelOtpInput(''); setCancelError('') }}
+                        className="absolute right-5 top-5 rounded-full p-1.5 text-black/30 transition hover:bg-black/5 hover:text-black/60 dark:text-white/30 dark:hover:bg-white/10 dark:hover:text-white/60"
+                      >
+                        <XCircle className="h-5 w-5" />
+                      </button>
+
+                      <div className="text-center">
+                        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-red-500 to-orange-500 shadow-[0_18px_50px_-20px_rgba(239,68,68,0.6)]">
+                          <XCircle className="h-8 w-8 text-white" />
+                        </div>
+                        <h2 className="text-2xl font-extrabold tracking-[-0.03em] text-[#052614] dark:text-white">
+                          Cancel This Order
+                        </h2>
+                        <p className="mt-2 text-sm text-[#6b8176] dark:text-white/50">
+                          {cancelOtpSent
+                            ? 'A 6-digit OTP has been sent to your registered email. Enter it below to confirm cancellation.'
+                            : 'An OTP will be sent to your email to verify this cancellation. The customer and admin will be notified.'}
+                        </p>
+                      </div>
+
+                      <div className="mt-6">
+                        {!cancelOtpSent ? (
+                          <button
+                            onClick={handleRequestCancelOtp}
+                            disabled={cancelSubmitting}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 py-4 text-sm font-bold text-white shadow-[0_18px_40px_-20px_rgba(239,68,68,0.55)] transition hover:-translate-y-0.5 disabled:opacity-60"
+                          >
+                            {cancelSubmitting ? (
+                              <RefreshCcw className="h-5 w-5 animate-spin" />
+                            ) : (
+                              <XCircle className="h-5 w-5" />
+                            )}
+                            Send Cancellation OTP
+                          </button>
+                        ) : (
+                          <div className="space-y-4">
+                            <input
+                              type="text"
+                              inputMode="numeric"
+                              value={cancelOtpInput}
+                              onChange={(e) => setCancelOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                              maxLength={6}
+                              className="w-full rounded-2xl border border-red-200 bg-white/70 px-5 py-4 text-center text-2xl font-extrabold tracking-[0.4em] text-[#052614] shadow-sm backdrop-blur transition-all focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-400/30 dark:border-red-400/20 dark:bg-white/5 dark:text-white"
+                              placeholder="• • • • • •"
+                              autoFocus
+                            />
+                            <div className="flex gap-3">
+                              <button
+                                onClick={handleConfirmCancel}
+                                disabled={cancelSubmitting || cancelOtpInput.length !== 6}
+                                className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-red-500 to-orange-500 py-3.5 text-sm font-bold text-white shadow-[0_18px_40px_-20px_rgba(239,68,68,0.55)] transition hover:-translate-y-0.5 disabled:opacity-60"
+                              >
+                                {cancelSubmitting ? (
+                                  <RefreshCcw className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <XCircle className="h-4 w-4" />
+                                )}
+                                Confirm Cancel
+                              </button>
+                              <button
+                                onClick={() => { setCancelOtpSent(false); setCancelOtpInput(''); setCancelError('') }}
+                                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/55 bg-white/60 px-5 py-3.5 text-sm font-semibold text-[#335044] shadow-sm backdrop-blur transition hover:-translate-y-0.5 dark:border-white/10 dark:bg-white/5 dark:text-white/70"
+                              >
+                                Resend
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {cancelError && (
+                        <div className="mt-4 rounded-2xl border border-red-200 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-800 dark:border-red-400/20 dark:text-red-200">
+                          {cancelError}
+                        </div>
+                      )}
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
           )}
         </section>

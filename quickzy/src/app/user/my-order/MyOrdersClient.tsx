@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import {
   Phone,
@@ -16,6 +17,7 @@ import {
   RotateCcw,
   ShieldCheck,
   Sparkles,
+  Star,
   Truck,
 } from 'lucide-react'
 import toast from 'react-hot-toast'
@@ -27,6 +29,8 @@ import Nav from '@/components/Nav'
 import { addToCart } from '@/redux/cartSlice'
 import type { AppDispatch } from '@/redux/store'
 import type { IUser } from '@/redux/userSlice'
+
+const DeliveryRatingModal = dynamic(() => import('@/components/DeliveryRatingModal'), { ssr: false })
 
 type OrderStatus = 'pending' | 'preparing' | 'packed' | 'out for delivery' | 'delivered' | 'cancelled'
 
@@ -61,6 +65,10 @@ type PlainOrder = {
     mobile?: string
     image?: string
     isOnline?: boolean
+  }
+  deliveryRating?: {
+    score?: number
+    review?: string
   }
 }
 
@@ -249,6 +257,7 @@ export default function MyOrdersClient({
   const [filter, setFilter] = useState<'all' | 'active' | 'delivered'>('all')
   const [ordersState, setOrdersState] = useState<PlainOrder[]>(orders)
   const [liveErrorMessage, setLiveErrorMessage] = useState<string | null>(errorMessage ?? null)
+  const [ratingOrderId, setRatingOrderId] = useState<string | null>(null)
   const { scrollYProgress } = useScroll()
   const auraA = useTransform(scrollYProgress, [0, 1], reduceMotion ? [0, 0] : [0, -110])
   const auraB = useTransform(scrollYProgress, [0, 1], reduceMotion ? [0, 0] : [0, -70])
@@ -765,14 +774,33 @@ export default function MyOrdersClient({
 
                     <div className="mt-6 flex flex-col gap-3 border-t border-black/5 pt-6 dark:border-white/10 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-                        <button
-                          type="button"
-                          onClick={() => toast('Cancel requests will be available soon.')}
-                          disabled={order.status !== 'pending'}
-                          className="inline-flex w-full items-center justify-center rounded-full border border-white/60 bg-white/55 px-5 py-2.5 text-xs font-semibold text-[#335044] shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/70 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10 sm:w-auto"
-                        >
-                          Cancel Order
-                        </button>
+                        {(order.status === 'pending' || order.status === 'preparing') ? (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!confirm('Are you sure you want to cancel this order?')) return
+                              try {
+                                const res = await fetch('/api/user/cancel-order', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  credentials: 'include',
+                                  body: JSON.stringify({ orderId: order._id }),
+                                })
+                                const data = await res.json()
+                                if (!res.ok) throw new Error(data.message || 'Failed to cancel')
+                                toast.success(data.message || 'Order cancelled')
+                                setOrdersState((prev) =>
+                                  prev.map((o) => (o._id === order._id ? { ...o, status: 'cancelled' } : o)),
+                                )
+                              } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Failed to cancel order')
+                              }
+                            }}
+                            className="inline-flex w-full items-center justify-center rounded-full border border-red-200 bg-red-500/10 px-5 py-2.5 text-xs font-semibold text-red-800 shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-red-500/15 dark:border-red-400/20 dark:text-red-200 dark:hover:bg-red-500/12 sm:w-auto"
+                          >
+                            Cancel Order
+                          </button>
+                        ) : null}
 
                         <button
                           type="button"
@@ -793,14 +821,36 @@ export default function MyOrdersClient({
                           </Link>
                         ) : null}
 
-                        <button
-                          type="button"
-                          onClick={() => void copy(order._id, 'Order ID copied. Invoice download coming soon.')}
+                        {order.status === 'delivered' && order.assignedDeliveryBoy && !order.deliveryRating?.score ? (
+                          <button
+                            type="button"
+                            onClick={() => setRatingOrderId(order._id)}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 px-5 py-2.5 text-xs font-semibold text-white shadow-[0_18px_40px_-26px_rgba(245,158,11,0.55)] transition hover:-translate-y-0.5 sm:w-auto"
+                          >
+                            <Star className="h-4 w-4" />
+                            Rate Delivery
+                          </button>
+                        ) : order.status === 'delivered' && order.deliveryRating?.score ? (
+                          <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-amber-200 bg-amber-500/10 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:border-amber-400/20 dark:text-amber-200 sm:w-auto">
+                            {[1, 2, 3, 4, 5].map((s) => (
+                              <Star
+                                key={s}
+                                className={`h-3.5 w-3.5 ${s <= (order.deliveryRating?.score ?? 0) ? 'fill-amber-400 text-amber-400' : 'text-amber-200 dark:text-amber-700'}`}
+                              />
+                            ))}
+                            Rated
+                          </span>
+                        ) : null}
+
+                        <a
+                          href={`/api/user/invoice/${order._id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
                           className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/60 bg-white/55 px-5 py-2.5 text-xs font-semibold text-[#335044] shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white/70 dark:border-white/10 dark:bg-white/5 dark:text-white/70 dark:hover:bg-white/10 sm:w-auto"
                         >
                           <ReceiptText className="h-4 w-4" />
                           View Invoice
-                        </button>
+                        </a>
                       </div>
 
                       <div className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/55 bg-white/45 px-5 py-2.5 text-xs font-semibold text-[#335044] shadow-sm backdrop-blur dark:border-white/10 dark:bg-white/5 dark:text-white/60 sm:w-auto">
@@ -866,6 +916,26 @@ export default function MyOrdersClient({
               </div>
             </div>
           </section>
+        ) : null}
+
+        {/* Delivery Rating Modal */}
+        {ratingOrderId ? (
+          <DeliveryRatingModal
+            orderId={ratingOrderId}
+            deliveryBoyName={
+              ordersState.find((o) => o._id === ratingOrderId)?.assignedDeliveryBoy?.name
+            }
+            onClose={() => setRatingOrderId(null)}
+            onRated={(score) => {
+              setOrdersState((prev) =>
+                prev.map((o) =>
+                  o._id === ratingOrderId
+                    ? { ...o, deliveryRating: { score } }
+                    : o,
+                ),
+              )
+            }}
+          />
         ) : null}
 
         <footer className="mt-14 flex flex-col items-center gap-2 text-center text-xs text-[#6b8176] dark:text-white/45">

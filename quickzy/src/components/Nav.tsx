@@ -69,11 +69,56 @@ function Nav({
   const [isNavHovered, setIsNavHovered] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const trayRef = useRef<HTMLDivElement>(null)
+  const trayDragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, dragged: false })
 
   const handleTrayWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (trayRef.current) {
       e.preventDefault()
       trayRef.current.scrollBy({ left: e.deltaY !== 0 ? e.deltaY : e.deltaX, behavior: 'smooth' })
+    }
+  }
+
+  const handleTrayMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!trayRef.current) return
+    trayDragState.current = {
+      isDown: true,
+      startX: e.pageX - trayRef.current.offsetLeft,
+      scrollLeft: trayRef.current.scrollLeft,
+      dragged: false,
+    }
+    trayRef.current.style.cursor = 'grabbing'
+    trayRef.current.style.userSelect = 'none'
+  }
+
+  const handleTrayMouseLeave = () => {
+    trayDragState.current.isDown = false
+    if (trayRef.current) {
+      trayRef.current.style.cursor = 'grab'
+      trayRef.current.style.userSelect = ''
+    }
+  }
+
+  const handleTrayMouseUp = () => {
+    trayDragState.current.isDown = false
+    if (trayRef.current) {
+      trayRef.current.style.cursor = 'grab'
+      trayRef.current.style.userSelect = ''
+    }
+  }
+
+  const handleTrayMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!trayDragState.current.isDown || !trayRef.current) return
+    e.preventDefault()
+    const x = e.pageX - trayRef.current.offsetLeft
+    const walk = (x - trayDragState.current.startX) * 1.5
+    if (Math.abs(walk) > 3) trayDragState.current.dragged = true
+    trayRef.current.scrollLeft = trayDragState.current.scrollLeft - walk
+  }
+
+  const handleTrayLinkClick = (e: React.MouseEvent) => {
+    if (trayDragState.current.dragged) {
+      e.preventDefault()
+      trayDragState.current.dragged = false
     }
   }
   const [profileMenuPosition, setProfileMenuPosition] = useState<{
@@ -933,13 +978,22 @@ function Nav({
             animate={{ paddingTop: trayPaddingY, paddingBottom: trayPaddingY }}
             className="group/tray relative overflow-hidden rounded-b-[26px] border border-t-0 border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(36,51,36,0.98),rgba(15,26,15,0.94))] shadow-[0_24px_50px_-32px_rgba(0,0,0,0.32)] backdrop-blur-2xl supports-[backdrop-filter]:backdrop-blur-2xl"
           >
-            <div ref={trayRef} onWheel={handleTrayWheel} className="flex min-w-max items-center gap-1.5 overflow-x-auto px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div
+              ref={trayRef}
+              onWheel={handleTrayWheel}
+              onMouseDown={handleTrayMouseDown}
+              onMouseLeave={handleTrayMouseLeave}
+              onMouseUp={handleTrayMouseUp}
+              onMouseMove={handleTrayMouseMove}
+              className="flex min-w-max items-center gap-1.5 overflow-x-auto px-2 cursor-grab select-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
               {consumerTrayItems.map((item) => {
                 const Icon = item.icon
                 return (
                   <Link
                     key={item.key}
                     href={item.href}
+                    onClick={handleTrayLinkClick}
                     className={`group inline-flex items-center rounded-[18px] px-3 text-sm font-semibold transition ${
                       item.highlight
                         ? item.active

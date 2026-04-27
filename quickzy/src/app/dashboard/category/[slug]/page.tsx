@@ -1,5 +1,4 @@
-import Link from 'next/link'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { notFound, redirect } from 'next/navigation'
 
 import { auth } from '@/auth'
@@ -139,7 +138,6 @@ export default async function CategoryPage({
     itemCount: catalogItems.filter((item) => item.category === entry.name).length,
     previewImage: catalogItems.find((item) => item.category === entry.name)?.image,
   }))
-  const CategoryIcon = categoryMeta.icon
 
   return (
     <>
@@ -154,38 +152,6 @@ export default async function CategoryPage({
             </div>
 
             <div className="min-w-0 space-y-8">
-              <section className="overflow-hidden rounded-[2rem] border border-[#dfe5de] bg-[linear-gradient(180deg,#ffffff_0%,#f7f8f6_100%)] shadow-[0_24px_60px_-42px_rgba(15,23,20,0.18)] dark:border-white/10 dark:bg-[linear-gradient(180deg,#0f1814_0%,#09100d_100%)]">
-                <div className="bg-[radial-gradient(circle_at_top_right,rgba(105,183,52,0.08),transparent_24%),radial-gradient(circle_at_18%_18%,rgba(255,255,255,0.04),transparent_22%)] p-6 sm:p-8">
-                  <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-                    <div className="max-w-4xl">
-                      <div className="inline-flex items-center gap-2 rounded-full border border-[#dce4da] bg-[#f3f7f1] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#5f7a68] dark:border-white/10 dark:bg-white/6 dark:text-white/70">
-                        <CategoryIcon className={`h-3.5 w-3.5 ${categoryMeta.accent}`} />
-                        {categoryMeta.railLabel}
-                      </div>
-                      <h1 className="mt-4 text-[2.15rem] font-semibold leading-[0.98] tracking-[-0.05em] text-[#15271e] dark:text-white sm:text-[2.8rem] lg:text-[3.5rem]">
-                        Buy {categoryMeta.name} Online
-                      </h1>
-                      <p className="mt-4 max-w-2xl text-sm leading-7 text-[#5f6e64] dark:text-white/62 sm:text-base sm:leading-8">
-                        {categoryMeta.subtitle}
-                      </p>
-                    </div>
-
-                    <Link
-                      href="#all-category-items"
-                      className="group inline-flex items-center gap-2 self-start rounded-full bg-[#16281f] px-5 py-3 text-sm font-semibold text-white shadow-[0_18px_38px_-24px_rgba(15,23,20,0.35)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#203328] dark:bg-white dark:text-[#10251b] dark:hover:bg-[#eef6f0]"
-                    >
-                      Shop category
-                      <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
-                    </Link>
-                  </div>
-
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    <div className="rounded-full border border-[#dce4da] bg-[#f3f7f1] px-4 py-2 text-sm font-semibold text-[#223329] dark:border-white/10 dark:bg-white/6 dark:text-white">
-                      {categoryItems.length} items in this aisle
-                    </div>
-                  </div>
-                </div>
-              </section>
 
               {categoryItems.length ? (
                 <>

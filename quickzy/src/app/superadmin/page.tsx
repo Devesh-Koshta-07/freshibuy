@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { AlertTriangle, BarChart3, CreditCard, DollarSign, Eye, Loader2, Shield, Store, TrendingUp, Users } from 'lucide-react'
+import { Activity, AlertTriangle, BarChart3, Cpu, CreditCard, DollarSign, Eye, Loader2, RefreshCw, Shield, Store, TrendingUp, Users, Wifi, WifiOff } from 'lucide-react'
 import toast from 'react-hot-toast'
 
 type PlatformStatsResponse = {
@@ -51,6 +51,20 @@ type PendingListingPreview = {
   admin?: { name?: string; email?: string }
 }
 
+type ServiceHealth = {
+  name: string
+  endpoint: string
+  status: 'healthy' | 'degraded' | 'down'
+  responseTimeMs: number
+  lastChecked: string
+  details?: string
+}
+
+type ServicesHealthResponse = {
+  services: ServiceHealth[]
+  summary: { healthy: number; degraded: number; down: number; total: number }
+}
+
 const cardClass =
   'rounded-[1.75rem] border border-white/10 bg-white/[0.05] p-6 shadow-[0_24px_70px_-56px_rgba(0,0,0,0.45)] backdrop-blur-2xl'
 
@@ -68,7 +82,22 @@ export default function SuperAdminDashboard() {
   const [escrow, setEscrow] = useState<EscrowResponse | null>(null)
   const [trending, setTrending] = useState<TrendingDemand[]>([])
   const [reviewQueue, setReviewQueue] = useState<PendingListingPreview[]>([])
+  const [servicesHealth, setServicesHealth] = useState<ServicesHealthResponse | null>(null)
+  const [healthLoading, setHealthLoading] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  const fetchServicesHealth = async () => {
+    setHealthLoading(true)
+    try {
+      const res = await fetch('/api/superadmin/services-health', { credentials: 'include' })
+      const data = await res.json()
+      if (res.ok) setServicesHealth(data)
+    } catch {
+      // silent
+    } finally {
+      setHealthLoading(false)
+    }
+  }
 
   useEffect(() => {
     const load = async () => {
@@ -100,6 +129,11 @@ export default function SuperAdminDashboard() {
     }
 
     void load()
+    void fetchServicesHealth()
+
+    // Auto-refresh services health every 60 seconds
+    const healthInterval = setInterval(() => { void fetchServicesHealth() }, 60000)
+    return () => clearInterval(healthInterval)
   }, [])
 
   if (loading) {
@@ -288,6 +322,92 @@ export default function SuperAdminDashboard() {
             ))
           ) : (
             <p className="text-sm text-white/45">No pending listings right now.</p>
+          )}
+        </div>
+      </section>
+
+      {/* ── ML/AI Services Health Monitor ── */}
+      <section className={cardClass}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Cpu className="h-4 w-4 text-cyan-200" />
+            <h2 className="text-lg font-bold text-white">ML / AI Services Health</h2>
+          </div>
+          <div className="flex items-center gap-3">
+            {servicesHealth?.summary && (
+              <div className="flex items-center gap-2">
+                {servicesHealth.summary.healthy > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    {servicesHealth.summary.healthy} Healthy
+                  </span>
+                )}
+                {servicesHealth.summary.degraded > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-[10px] font-bold text-amber-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    {servicesHealth.summary.degraded} Degraded
+                  </span>
+                )}
+                {servicesHealth.summary.down > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/15 px-3 py-1 text-[10px] font-bold text-red-200">
+                    <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
+                    {servicesHealth.summary.down} Down
+                  </span>
+                )}
+              </div>
+            )}
+            <button
+              onClick={() => void fetchServicesHealth()}
+              disabled={healthLoading}
+              className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 py-2 text-xs font-semibold text-white/85 transition hover:bg-white/[0.08] disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${healthLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {servicesHealth?.services?.map((svc) => {
+            const statusColor =
+              svc.status === 'healthy'
+                ? 'border-emerald-500/20 bg-emerald-500/8'
+                : svc.status === 'degraded'
+                  ? 'border-amber-500/20 bg-amber-500/8'
+                  : 'border-red-500/20 bg-red-500/8'
+            const dotColor =
+              svc.status === 'healthy'
+                ? 'bg-emerald-400'
+                : svc.status === 'degraded'
+                  ? 'bg-amber-400'
+                  : 'bg-red-400'
+            const textColor =
+              svc.status === 'healthy'
+                ? 'text-emerald-200'
+                : svc.status === 'degraded'
+                  ? 'text-amber-200'
+                  : 'text-red-200'
+            const StatusIcon = svc.status === 'healthy' ? Wifi : svc.status === 'degraded' ? Activity : WifiOff
+
+            return (
+              <div key={svc.name} className={`rounded-[1.25rem] border p-4 ${statusColor}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${dotColor}`} />
+                    <p className="text-sm font-semibold text-white">{svc.name}</p>
+                  </div>
+                  <StatusIcon className={`h-4 w-4 ${textColor}`} />
+                </div>
+                <p className={`mt-2 text-xs font-bold uppercase tracking-wider ${textColor}`}>{svc.status}</p>
+                <p className="mt-1 text-xs text-white/45">{svc.details}</p>
+                <div className="mt-3 flex items-center justify-between text-[10px] text-white/35">
+                  <span>{svc.responseTimeMs}ms</span>
+                  <span>{new Date(svc.lastChecked).toLocaleTimeString()}</span>
+                </div>
+              </div>
+            )
+          }) ?? (
+            <p className="text-sm text-white/45">Loading services health...</p>
           )}
         </div>
       </section>

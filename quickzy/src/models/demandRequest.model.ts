@@ -50,7 +50,7 @@ const demandRequestSchema = new mongoose.Schema<IDemandRequest>(
     productDescription: { type: String, trim: true, maxlength: 600 },
     category: { type: String, required: true, trim: true, maxlength: 60 },
     area: { type: String, trim: true, maxlength: 80 },
-    city: { type: String, required: true, trim: true, maxlength: 80 },
+    city: { type: String, trim: true, maxlength: 80, default: '' },
     priceRange: {
       min: { type: Number, min: 0 },
       max: { type: Number, min: 0 },

@@ -42,6 +42,11 @@ interface IOrder{
     deliveryOtp:string | null
     deliveryOtpVerification:boolean
     deliveryAt:Date
+    deliveryRating?:{
+        score: number
+        review?: string
+        ratedAt?: Date
+    }
 }
 
 const orderSchema=new mongoose.Schema<IOrder>({
@@ -148,6 +153,11 @@ const orderSchema=new mongoose.Schema<IOrder>({
     },
     deliveryAt:{
         type:Date
+    },
+    deliveryRating:{
+        score:{ type:Number, min:1, max:5 },
+        review:{ type:String, maxlength:500, trim:true },
+        ratedAt:{ type:Date }
     }
 
 },{timestamps:true, versionKey: false})

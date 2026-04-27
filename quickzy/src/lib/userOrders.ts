@@ -37,6 +37,10 @@ export type PlainUserOrder = {
     image?: string
     isOnline?: boolean
   }
+  deliveryRating?: {
+    score?: number
+    review?: string
+  }
 }
 
 type LeanOrder = {
@@ -62,6 +66,10 @@ type LeanOrder = {
     image?: string
     isOnline?: boolean
   } | null
+  deliveryRating?: {
+    score?: number
+    review?: string
+  }
 }
 
 type LeanGrocery = { _id: unknown; category?: string }
@@ -160,6 +168,9 @@ export async function getUserOrdersView(userId: string): Promise<PlainUserOrder[
               presenceMap,
             ),
           }
+        : undefined,
+      deliveryRating: order.deliveryRating?.score
+        ? { score: order.deliveryRating.score, review: order.deliveryRating.review }
         : undefined,
     }
   })

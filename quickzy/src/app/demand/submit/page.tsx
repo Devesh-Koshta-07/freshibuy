@@ -140,9 +140,11 @@ export default function DemandSubmitPage() {
           credentials: 'include',
           body: formData,
         })
-        const uploadData = await uploadRes.json()
+        const uploadText = await uploadRes.text()
+        let uploadData: Record<string, unknown> = {}
+        try { uploadData = JSON.parse(uploadText) } catch { /* not JSON */ }
         if (uploadRes.ok && uploadData.url) {
-          photoUrl = uploadData.url
+          photoUrl = String(uploadData.url)
         }
       }
 
@@ -152,7 +154,7 @@ export default function DemandSubmitPage() {
         description: form.description.trim(),
         priceRangeMin: form.priceRangeMin,
         priceRangeMax: form.priceRangeMax,
-        city: detectedCity,
+        city: detectedCity || 'Unknown',
         ...(photoUrl ? { photo: photoUrl } : {}),
       }
 
@@ -163,14 +165,19 @@ export default function DemandSubmitPage() {
         body: JSON.stringify(body),
       })
 
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.message || 'Failed to submit')
+      const text = await res.text()
+      let data: Record<string, unknown> = {}
+      try { data = JSON.parse(text) } catch {
+        throw new Error('Server returned an invalid response. Please try again.')
+      }
+      if (!res.ok) throw new Error(String(data.message || 'Failed to submit'))
 
       toast.success('Demand request submitted! 🎉')
 
       // Navigate to the new request detail page
-      if (data.request?._id || data._id) {
-        router.push(`/demand/${data.request?._id || data._id}`)
+      const reqData = data.request as Record<string, unknown> | undefined
+      if (reqData?._id || data._id) {
+        router.push(`/demand/${reqData?._id || data._id}`)
       } else {
         router.push('/demand')
       }

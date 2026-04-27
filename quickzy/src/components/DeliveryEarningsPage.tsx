@@ -190,28 +190,28 @@ export default function DeliveryEarningsPage() {
 
     return [
       {
-        label: 'Pending from admin',
+        label: 'Pending from platform',
         value: money(data.balances.commissionPendingFromAdmin),
         hint: 'Commission not paid yet',
         icon: Wallet,
         tone: 'emerald' as const,
       },
       {
-        label: 'Paid by admin',
+        label: 'Paid by platform',
         value: money(data.balances.commissionPaidByAdmin),
         hint: 'Commission already received',
         icon: CheckCircle2,
         tone: 'emerald' as const,
       },
       {
-        label: 'You owe admin',
+        label: 'You owe platform',
         value: money(data.balances.codPendingToAdmin),
         hint: 'COD cash still pending',
         icon: Banknote,
         tone: 'amber' as const,
       },
       {
-        label: 'Given to admin',
+        label: 'Given to platform',
         value: money(data.balances.moneyGivenToAdmin),
         hint: 'Cash already collected from you',
         icon: IndianRupee,
@@ -250,7 +250,7 @@ export default function DeliveryEarningsPage() {
               Earnings & Cash Ledger
             </h1>
             <p className="mt-3 text-sm leading-7 text-[#335044] dark:text-white/60">
-              Track what the admin still owes you, what COD cash you still need to hand over, and every collection or
+              Track what the platform still owes you, what COD cash you still need to hand over, and every collection or
               payout that has already been recorded.
             </p>
           </div>
@@ -283,7 +283,7 @@ export default function DeliveryEarningsPage() {
                 Choose how often you want commission payouts
               </h2>
               <p className="mt-2 text-sm leading-7 text-[#335044] dark:text-white/60">
-                Admin can still pay you manually, but this preference shows the payout cycle you usually want.
+                The platform can still pay you manually, but this preference shows the payout cycle you usually want.
               </p>
             </div>
 
@@ -369,7 +369,7 @@ export default function DeliveryEarningsPage() {
               {money(data?.periods.sevenDays?.commission ?? 0)}
             </p>
             <p className="mt-2 text-sm text-[#335044] dark:text-white/60">
-              {money(data?.periods.sevenDays?.codToReturn ?? 0)} COD cash was due to admin in this window.
+              {money(data?.periods.sevenDays?.codToReturn ?? 0)} COD cash was due to platform in this window.
             </p>
           </div>
           <div className={cardClass}>
@@ -417,8 +417,8 @@ export default function DeliveryEarningsPage() {
                   labelFormatter={(value) => formatDate(`${value}T00:00:00.000Z`)}
                 />
                 <Area type="monotone" dataKey="commissionEarned" name="Commission earned" stroke="#10b981" fill="url(#earningsCommission)" strokeWidth={2.2} />
-                <Area type="monotone" dataKey="moneyGivenToAdmin" name="Cash given to admin" stroke="#f97316" fill="url(#earningsReturned)" strokeWidth={2} />
-                <Area type="monotone" dataKey="paidByAdmin" name="Paid by admin" stroke="#2563eb" fill="url(#earningsPaid)" strokeWidth={2} />
+                <Area type="monotone" dataKey="moneyGivenToAdmin" name="Cash given to platform" stroke="#f97316" fill="url(#earningsReturned)" strokeWidth={2} />
+                <Area type="monotone" dataKey="paidByAdmin" name="Paid by platform" stroke="#2563eb" fill="url(#earningsPaid)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -429,11 +429,11 @@ export default function DeliveryEarningsPage() {
             </span>
             <span className="inline-flex items-center gap-2 text-orange-700 dark:text-orange-300">
               <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />
-              Cash given to admin
+              Cash given to platform
             </span>
             <span className="inline-flex items-center gap-2 text-blue-700 dark:text-blue-300">
               <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
-              Paid by admin
+              Paid by platform
             </span>
           </div>
         </section>
@@ -498,7 +498,7 @@ export default function DeliveryEarningsPage() {
           <div className="space-y-6">
             <div className={cardClass}>
               <h2 className="text-lg font-extrabold tracking-[-0.03em] text-[#052614] dark:text-white">
-                Cash collected by admin
+                Cash collected by platform
               </h2>
               <div className="mt-4 space-y-3">
                 {(data?.recentCollections ?? []).length ? (
