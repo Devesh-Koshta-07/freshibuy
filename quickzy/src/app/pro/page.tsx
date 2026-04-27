@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Check, CreditCard, Crown, Gift, Loader2, Shield, Sparkles, Zap } from 'lucide-react'
+import { Check, CreditCard, Crown, Gift, Loader2, Shield, Sparkles, Star, Zap } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useSession } from 'next-auth/react'
+import Link from 'next/link'
 import Nav from '@/components/Nav'
 
 const cardClass =
@@ -12,7 +13,7 @@ const cardClass =
 
 type ProStatus = {
   isPro: boolean
-  pro?: { startDate: string; endDate: string; creditMultiplier: number } | null
+  pro?: { startDate: string; endDate: string; creditMultiplier: number; tier?: string; stripeSubscriptionId?: string | null } | null
 }
 
 const benefits = [
@@ -21,6 +22,41 @@ const benefits = [
   { icon: Zap, label: 'Priority Demand Signals', desc: 'Get notified first when your demands are fulfilled' },
   { icon: Crown, label: 'Pro Badge', desc: 'Exclusive profile badge showing your Pro status' },
   { icon: Gift, label: '50 Welcome Credits', desc: 'Instant bonus credits when you subscribe' },
+] as const
+
+const PRO_FEATURES = [
+  {
+    title: 'FreshPulse Priority',
+    desc: 'Your demand requests are boosted and seen by sellers first.',
+    href: '/demand/submit',
+    cta: 'Submit a Demand',
+    icon: Zap,
+    color: 'from-violet-500 to-fuchsia-600',
+  },
+  {
+    title: 'Wallet & Credits',
+    desc: 'Check your 2x credit balance, track earnings, and redeem rewards.',
+    href: '/user/wallet',
+    cta: 'Open Wallet',
+    icon: Gift,
+    color: 'from-emerald-500 to-green-600',
+  },
+  {
+    title: 'My Orders',
+    desc: 'Track your orders with priority Pro delivery status.',
+    href: '/user/my-order',
+    cta: 'View Orders',
+    icon: Star,
+    color: 'from-amber-500 to-orange-500',
+  },
+  {
+    title: 'For You — AI Picks',
+    desc: 'Get premium personalized product recommendations.',
+    href: '/for-you',
+    cta: 'Explore Picks',
+    icon: Sparkles,
+    color: 'from-pink-500 to-rose-500',
+  },
 ] as const
 
 const TIERS = {
@@ -108,6 +144,8 @@ export default function ProPage() {
     )
   }
 
+  const isPro = status?.isPro && status.pro
+
   return (
     <>
       <Nav user={navUser} />
@@ -121,34 +159,100 @@ export default function ProPage() {
             Freshiby Pro
           </h1>
           <p className="mt-3 text-base text-[#6b5a3a] dark:text-white/60">
-            Unlock demand-driven shopping, richer rewards, and early FreshPulse access.
+            {isPro
+              ? 'You are a Pro member! Explore your premium features below.'
+              : 'Unlock demand-driven shopping, richer rewards, and early FreshPulse access.'}
           </p>
         </motion.header>
 
-        {status?.isPro && status.pro ? (
+        {/* Pro Active Status Card */}
+        {isPro ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className={`${cardClass} border-amber-300/50 bg-gradient-to-br from-amber-50/80 to-orange-50/60 text-center dark:border-amber-400/20 dark:from-amber-500/10 dark:to-orange-500/5`}
+            className={`${cardClass} border-amber-300/50 bg-gradient-to-br from-amber-50/80 to-orange-50/60 dark:border-amber-400/20 dark:from-amber-500/10 dark:to-orange-500/5`}
           >
-            <Crown className="mx-auto h-10 w-10 text-amber-500" />
-            <h2 className="mt-3 text-xl font-extrabold text-[#2e1a04] dark:text-white">You are a Pro member</h2>
-            <p className="mt-2 text-sm text-[#6b5a3a] dark:text-white/50">
-              Active until{' '}
-              <span className="font-bold text-amber-700 dark:text-amber-300">
-                {new Date(status.pro.endDate).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-[#6b5a3a] dark:text-white/40">
-              Credit multiplier: {status.pro.creditMultiplier}x
-            </p>
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 shadow-lg">
+                <Crown className="h-7 w-7 text-white" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-xl font-extrabold text-[#2e1a04] dark:text-white">
+                  Pro Membership Active ✨
+                </h2>
+                <p className="mt-1 text-sm text-[#6b5a3a] dark:text-white/50">
+                  Active until{' '}
+                  <span className="font-bold text-amber-700 dark:text-amber-300">
+                    {new Date(status.pro!.endDate).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <div className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                {status.pro!.creditMultiplier}x Credits
+              </div>
+              <div className="rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+                No Expiry
+              </div>
+              <div className="rounded-full bg-violet-100 px-3 py-1.5 text-xs font-bold text-violet-800 dark:bg-violet-500/15 dark:text-violet-300">
+                Priority Signals
+              </div>
+              {status.pro!.tier && (
+                <div className="rounded-full bg-rose-100 px-3 py-1.5 text-xs font-bold capitalize text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">
+                  {status.pro!.tier} Plan
+                </div>
+              )}
+            </div>
           </motion.div>
         ) : null}
 
+        {/* Pro Features — Interactive (only for Pro users) */}
+        {isPro ? (
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+            className="space-y-4"
+          >
+            <h2 className="text-lg font-extrabold text-[#2e1a04] dark:text-white">
+              Your Pro Features
+            </h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {PRO_FEATURES.map((feature, idx) => {
+                const Icon = feature.icon
+                return (
+                  <motion.div
+                    key={feature.title}
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.15 + idx * 0.05 }}
+                  >
+                    <Link
+                      href={feature.href}
+                      className={`${cardClass} group block transition hover:-translate-y-1 hover:shadow-lg`}
+                    >
+                      <div className={`mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${feature.color} shadow-sm`}>
+                        <Icon className="h-5 w-5 text-white" />
+                      </div>
+                      <h3 className="text-sm font-bold text-[#2e1a04] dark:text-white">{feature.title}</h3>
+                      <p className="mt-1 text-xs text-[#6b5a3a] dark:text-white/50">{feature.desc}</p>
+                      <p className="mt-3 text-xs font-bold text-amber-600 group-hover:text-amber-500 dark:text-amber-400 dark:group-hover:text-amber-300">
+                        {feature.cta} →
+                      </p>
+                    </Link>
+                  </motion.div>
+                )
+              })}
+            </div>
+          </motion.div>
+        ) : null}
+
+        {/* Benefits List */}
         <div className="space-y-3">
           {benefits.map((benefit, index) => (
             <motion.div
@@ -170,7 +274,7 @@ export default function ProPage() {
           ))}
         </div>
 
-        {!status?.isPro ? (
+        {!isPro ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}

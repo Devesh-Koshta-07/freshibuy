@@ -37,21 +37,21 @@ class Grocery {
 
   factory Grocery.fromJson(Map<String, dynamic> json) {
     return Grocery(
-      id: json['_id'] ?? json['id'],
-      name: json['name'],
-      category: json['category'],
-      price: json['price'],
-      unit: json['unit'],
-      image: json['image'],
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Unknown').toString(),
+      category: (json['category'] ?? 'Other').toString(),
+      price: (json['price'] ?? '0').toString(),
+      unit: (json['unit'] ?? 'item').toString(),
+      image: (json['image'] ?? '').toString(),
       imageUrls: (json['imageUrls'] as List<dynamic>?)?.cast<String>() ?? [],
-      store: json['store'],
-      seller: json['seller'],
+      store: json['store']?.toString() ?? json['storeId']?.toString(),
+      seller: json['seller']?.toString(),
       commissionRate: json['commissionRate']?.toDouble(),
-      fulfillmentMethod: json['fulfillmentMethod'],
-      stock: json['stock'],
+      fulfillmentMethod: json['fulfillmentMethod']?.toString(),
+      stock: json['stock'] is int ? json['stock'] : int.tryParse('${json['stock'] ?? 0}'),
       discountPercent: json['discountPercent']?.toDouble(),
       rating: json['rating']?.toDouble(),
-      reviewCount: json['reviewCount'],
+      reviewCount: json['reviewCount'] is int ? json['reviewCount'] : int.tryParse('${json['reviewCount'] ?? 0}'),
       isActive: json['isActive'] ?? true,
     );
   }

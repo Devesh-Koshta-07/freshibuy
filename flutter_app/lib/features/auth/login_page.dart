@@ -5,6 +5,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/providers.dart';
 import '../../data/services/auth_service.dart';
 import '../home/home_page.dart';
+import 'role_selection_page.dart';
 
 enum _AuthMode { signIn, register }
 
@@ -18,6 +19,7 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
@@ -28,6 +30,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -43,16 +46,75 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     try {
       final dioClient = await ref.read(dioClientProvider.future);
       final authService = AuthService(dioClient.dio);
-      final session = _mode == _AuthMode.signIn
-          ? await authService.signIn(
-              _emailController.text.trim(),
-              _passwordController.text,
-            )
-          : await authService.register(
-              name: _nameController.text.trim(),
-              email: _emailController.text.trim(),
-              password: _passwordController.text,
+
+      Map<String, dynamic> session;
+      if (_mode == _AuthMode.signIn) {
+        session = await authService.signIn(
+          _emailController.text.trim(),
+          _passwordController.text,
+        );
+      } else {
+        session = await authService.register(
+          name: _nameController.text.trim(),
+          username: _usernameController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+      }
+
+      // Safely extract the user — session['user'] might be null after registration
+      final rawUser = session['user'];
+      if (rawUser == null || rawUser is! Map) {
+        throw Exception('Account created! Please sign in with your credentials.');
+      }
+
+      final user = Map<String, dynamic>.from(rawUser);
+      ref.read(authStateProvider.notifier).state = user;
+      final userId = user['id'] ?? user['_id'] ?? '';
+      final role = user['role'] ?? 'user';
+      if (userId.toString().isNotEmpty) {
+        ref.read(socketServiceProvider).connect(
+              userId: userId.toString(),
+              role: role.toString(),
             );
+      }
+
+      if (!mounted) return;
+
+      // First-time registration → role selection
+      if (_mode == _AuthMode.register) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => RoleSelectionPage(user: user)),
+        );
+      } else {
+        // Returning user → homepage
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const HomePage()),
+        );
+      }
+    } catch (e) {
+      setState(() {
+        _error = _formatError(e);
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _submitGoogle() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final dioClient = await ref.read(dioClientProvider.future);
+      final authService = AuthService(dioClient.dio);
+      final session = await authService.signInWithGoogle();
 
       final user = Map<String, dynamic>.from(session['user'] as Map);
       ref.read(authStateProvider.notifier).state = user;
@@ -203,6 +265,26 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               },
                             ),
                             const SizedBox(height: 14),
+                            TextFormField(
+                              controller: _usernameController,
+                              textInputAction: TextInputAction.next,
+                              decoration: _decoration(
+                                label: 'Username',
+                                hint: 'aryan_gautam',
+                                icon: Icons.alternate_email,
+                              ),
+                              validator: (value) {
+                                if (!isRegister) return null;
+                                if (value == null || value.trim().length < 3) {
+                                  return 'Username must be at least 3 characters';
+                                }
+                                if (!RegExp(r'^[a-z0-9_]+$').hasMatch(value.trim())) {
+                                  return 'Only lowercase letters, numbers, underscores';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 14),
                           ],
                           TextFormField(
                             controller: _emailController,
@@ -275,6 +357,31 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     )
                                   : Text(isRegister ? 'Create account' : 'Sign in'),
                             ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.1))),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 10),
+                                child: Text('OR', style: TextStyle(color: AppTheme.textMuted)),
+                              ),
+                              Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.1))),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: _isLoading ? null : _submitGoogle,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(58),
+                              side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              foregroundColor: AppTheme.textPrimary,
+                            ),
+                            icon: const Icon(Icons.g_mobiledata, size: 32),
+                            label: const Text('Continue with Google'),
                           ),
                           const SizedBox(height: 14),
                           Text(

@@ -1,0 +1,22 @@
+name: Daily Cron Jobs
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+jobs:
+  run-daily-crons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Escrow Settlement
+        run: |
+          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/escrow-settlement
+
+      - name: Credit Expiry
+        run: |
+          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/credit-expiry
+
+      - name: Boost Billing
+        run: |
+          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/boost-billing

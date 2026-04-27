@@ -11,8 +11,7 @@ import dynamic from "next/dynamic"
  * each aisle as a RecommendationCarousel. Every user sees a completely
  * different set of aisles on every visit.
  *
- * Placement: rendered inside FreshibyBrowseShell between HeroSection and
- * the category grid.
+ * Falls back to static default aisles when the ML service is unavailable.
  */
 
 const DynamicRecommendationCarousel = dynamic(
@@ -74,6 +73,37 @@ const AISLE_CONTEXT_MAP: Record<string, string> = {
   budget_picks: "homepage",
 }
 
+// Static fallback aisles when ML service is unavailable
+const FALLBACK_AISLES: Aisle[] = [
+  {
+    id: "trending",
+    title: "Trending Now",
+    subtitle: "Popular products this week",
+    type: "carousel",
+    products: ["placeholder"],
+    priority: 1,
+    icon: "🔥",
+  },
+  {
+    id: "for_you",
+    title: "Recommended for You",
+    subtitle: "Based on your preferences",
+    type: "carousel",
+    products: ["placeholder"],
+    priority: 2,
+    icon: "✨",
+  },
+  {
+    id: "budget_picks",
+    title: "Budget Friendly Picks",
+    subtitle: "Great deals under ₹99",
+    type: "carousel",
+    products: ["placeholder"],
+    priority: 3,
+    icon: "💰",
+  },
+]
+
 export default function DynamicAisles({
   page = "dashboard",
   cartItems = [],
@@ -89,6 +119,8 @@ export default function DynamicAisles({
 
   const fetchLayout = useCallback(async () => {
     if (!session?.user?.id) {
+      // Use fallback aisles for unauthenticated or loading sessions
+      setAisles(FALLBACK_AISLES)
       setLoading(false)
       return
     }
@@ -105,10 +137,14 @@ export default function DynamicAisles({
       const data: AisleLayoutResponse = await res.json()
       if (data.aisles?.length) {
         setAisles(data.aisles)
+      } else {
+        // ML service returned empty aisles — use fallback
+        setAisles(FALLBACK_AISLES)
       }
     } catch (err) {
-      console.warn("[DynamicAisles] Layout fetch failed:", err)
-      // Silently fail — static layout remains as fallback
+      console.warn("[DynamicAisles] Layout fetch failed, using fallback:", err)
+      // Use static fallback when ML service is unavailable
+      setAisles(FALLBACK_AISLES)
     } finally {
       setLoading(false)
     }
@@ -149,8 +185,6 @@ export default function DynamicAisles({
   return (
     <div className="space-y-2">
       {aisles.map((aisle) => {
-        if (!aisle.products?.length) return null
-
         const context = AISLE_CONTEXT_MAP[aisle.id] || "homepage"
 
         return (
@@ -159,7 +193,7 @@ export default function DynamicAisles({
             title={aisle.title}
             context={context as "homepage" | "trending" | "reorder" | "new-arrivals" | "combos" | "time-based" | "search-zero" | "frequently_bought_together" | "collaborative" | "product_detail" | "cart" | "stock-this"}
             icon={aisle.icon}
-            limit={aisle.products.length}
+            limit={aisle.products?.length || 10}
           />
         )
       })}

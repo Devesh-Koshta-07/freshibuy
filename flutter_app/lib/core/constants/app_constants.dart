@@ -31,6 +31,21 @@ class AppConstants {
     return 'http://$localHost:5000';
   }
 
+  static String get mlUrl {
+    const override = String.fromEnvironment('ML_URL', defaultValue: '');
+    if (override.isNotEmpty) return override;
+
+    if (kIsWeb) {
+      final base = Uri.base;
+      final scheme = base.scheme.isEmpty ? 'http' : base.scheme;
+      final host = base.host.isEmpty ? 'localhost' : base.host;
+      return '$scheme://$host:8000';
+    }
+
+    final localHost = defaultTargetPlatform == TargetPlatform.android ? '10.0.2.2' : 'localhost';
+    return 'http://$localHost:8000';
+  }
+
   static const String appName = 'FRESHIBY';
   static const String userBox = 'user_box';
   static const String cartBox = 'cart_box';

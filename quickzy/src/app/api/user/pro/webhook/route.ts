@@ -69,6 +69,11 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Determine tier from metadata
+    const tier = metadata.tier || 'monthly'
+    const tierAmounts: Record<string, number> = { monthly: 99, quarterly: 249, annual: 499 }
+    const revenueAmount = tierAmounts[tier] || 99
+
     await User.findByIdAndUpdate(userId, {
       $set: {
         'proSubscription.active': true,
@@ -77,8 +82,35 @@ export async function POST(request: NextRequest) {
         'proSubscription.creditMultiplier': 2,
         'proSubscription.stripeSessionId': session.id,
         'proSubscription.stripeSubscriptionId': subscriptionId,
+        'proSubscription.tier': tier,
       },
     })
+
+    // Credit the superadmin with the Pro subscription revenue
+    try {
+      const superadmin = await User.findOne({ role: 'superadmin' }).select('_id').lean()
+      if (superadmin) {
+        await CreditWallet.findOneAndUpdate(
+          { user: superadmin._id },
+          {
+            $inc: { balance: revenueAmount },
+            $push: {
+              transactions: {
+                type: 'credit',
+                amount: revenueAmount,
+                reason: `Pro subscription revenue (${tier}) from user ${userId}`,
+                createdAt: new Date(),
+                expiresAt: null,
+              },
+            },
+          },
+          { upsert: true, new: true },
+        )
+      }
+    } catch (revenueError) {
+      console.error('[pro/webhook] Failed to credit superadmin:', revenueError)
+      // Don't fail the webhook — the user's Pro was already activated
+    }
 
     const bonusAmount = 50
     const existingWallet = await CreditWallet.findOne({ user: userId }).lean()

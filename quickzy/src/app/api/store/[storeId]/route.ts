@@ -18,7 +18,7 @@ export async function GET(
       .select('name image storeProfile role')
       .lean() as Record<string, unknown> | null
 
-    if (!user || !['admin', 'moderator', 'superadmin'].includes(String(user.role ?? ''))) {
+    if (!user || String(user.role ?? '') !== 'admin') {
       return NextResponse.json({ message: 'Store not found' }, { status: 404 })
     }
 
@@ -45,7 +45,6 @@ export async function GET(
       const Grocery = (await import('@/models/grocery.model')).default
       products = await Grocery.find({ store: storeId, isActive: true })
         .sort({ createdAt: -1 })
-        .limit(50)
         .select('name price unit image category stock description')
         .lean()
     } catch {

@@ -10,6 +10,7 @@ import '../cart/cart_page.dart';
 import '../orders/orders_page.dart';
 import '../profile/profile_page.dart';
 import '../tracking/order_tracking_page.dart';
+import '../auth/login_page.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -156,7 +157,27 @@ class _HomePageState extends ConsumerState<HomePage> {
     }).toList();
   }
 
+  void _authGatedNav(int index) {
+    final user = ref.read(authStateProvider);
+    if (user == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+    setState(() => _selectedIndex = index);
+  }
+
   void _addToCart(Grocery product) {
+    // Gate behind login — if user is not authenticated, redirect to login
+    final user = ref.read(authStateProvider);
+    if (user == null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+      return;
+    }
+
     final cartNotifier = ref.read(cartStateProvider.notifier);
     final existing = List<Map<String, dynamic>>.from(ref.read(cartStateProvider));
     final index = existing.indexWhere((item) => item['productId'] == product.id);
@@ -510,25 +531,25 @@ class _HomePageState extends ConsumerState<HomePage> {
                 icon: Icons.shopping_bag_outlined,
                 label: 'Cart',
                 badgeCount: cartCount,
-                onTap: () => setState(() => _selectedIndex = 1),
+                onTap: () => _authGatedNav(1),
               ),
               _NavItem(
                 selected: _selectedIndex == 2,
                 icon: Icons.receipt_long_outlined,
                 label: 'Orders',
-                onTap: () => setState(() => _selectedIndex = 2),
+                onTap: () => _authGatedNav(2),
               ),
               _NavItem(
                 selected: _selectedIndex == 3,
                 icon: Icons.delivery_dining_rounded,
                 label: 'Track',
-                onTap: () => setState(() => _selectedIndex = 3),
+                onTap: () => _authGatedNav(3),
               ),
               _NavItem(
                 selected: _selectedIndex == 4,
                 icon: Icons.person_outline_rounded,
                 label: 'Profile',
-                onTap: () => setState(() => _selectedIndex = 4),
+                onTap: () => _authGatedNav(4),
               ),
             ],
           ),
@@ -624,6 +645,15 @@ class ProductDetailPage extends ConsumerWidget {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    // Gate behind login
+                    final user = ref.read(authStateProvider);
+                    if (user == null) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const LoginPage()),
+                      );
+                      return;
+                    }
+
                     final cartNotifier = ref.read(cartStateProvider.notifier);
                     final existing = List<Map<String, dynamic>>.from(ref.read(cartStateProvider));
                     final index = existing.indexWhere((item) => item['productId'] == product.id);

@@ -74,6 +74,8 @@ export default function DemandFeedPage() {
   const [totalPages, setTotalPages] = useState(1)
   const [sort, setSort] = useState<string>('newest')
   const [category, setCategory] = useState('All')
+  const [cityFilter, setCityFilter] = useState('')
+  const [areaFilter, setAreaFilter] = useState('')
   const [votedMap, setVotedMap] = useState<Record<string, 'up' | 'down' | null>>({})
   const [votingId, setVotingId] = useState<string | null>(null)
   
@@ -93,6 +95,8 @@ export default function DemandFeedPage() {
         sort,
       })
       if (category !== 'All') params.set('category', category)
+      if (cityFilter.trim()) params.set('city', cityFilter.trim())
+      if (areaFilter.trim()) params.set('area', areaFilter.trim())
 
       const res = await fetch(`/api/demand/request?${params}`, { credentials: 'include' })
       const data = await res.json()
@@ -105,7 +109,7 @@ export default function DemandFeedPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, sort, category])
+  }, [page, sort, category, cityFilter, areaFilter])
 
   useEffect(() => {
     void loadFeed()
@@ -210,13 +214,58 @@ export default function DemandFeedPage() {
           </div>
         </motion.header>
 
-        {/* Filters */}
+        {/* Search & Filters */}
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.08 }}
           className="space-y-3"
         >
+          {/* City / Area Search */}
+          <div className={`${cardClass} !p-4`}>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <div className="relative flex-1">
+                <MapPin className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/30" />
+                <input
+                  type="text"
+                  placeholder="Search by city..."
+                  value={cityFilter}
+                  onChange={(e) => { setCityFilter(e.target.value); setPage(1) }}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-xs font-semibold text-white placeholder-white/25 outline-none transition focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/20"
+                />
+              </div>
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/30" />
+                <input
+                  type="text"
+                  placeholder="Search by area..."
+                  value={areaFilter}
+                  onChange={(e) => { setAreaFilter(e.target.value); setPage(1) }}
+                  className="w-full rounded-xl border border-white/10 bg-white/5 py-2.5 pl-9 pr-3 text-xs font-semibold text-white placeholder-white/25 outline-none transition focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/20"
+                />
+              </div>
+            </div>
+            {(cityFilter || areaFilter) && (
+              <div className="mt-2 flex items-center gap-2">
+                <span className="text-[10px] text-white/30">Filtering:</span>
+                {cityFilter && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    <MapPin className="h-2.5 w-2.5" />
+                    {cityFilter}
+                    <button onClick={() => setCityFilter('')} className="ml-0.5 text-emerald-300/60 hover:text-white">×</button>
+                  </span>
+                )}
+                {areaFilter && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[10px] font-semibold text-violet-300">
+                    <Search className="h-2.5 w-2.5" />
+                    {areaFilter}
+                    <button onClick={() => setAreaFilter('')} className="ml-0.5 text-violet-300/60 hover:text-white">×</button>
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="flex gap-2">
             {SORT_OPTIONS.map((opt) => {
               const Icon = opt.icon
@@ -237,7 +286,7 @@ export default function DemandFeedPage() {
             })}
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+          <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}

@@ -1,0 +1,14 @@
+name: 15-Minute Cron Jobs
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run-15m-crons:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delivery Confirm
+        run: |
+          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/delivery-confirm

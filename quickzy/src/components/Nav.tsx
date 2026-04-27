@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, startTransition } from 'react'
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Search, ShoppingCartIcon, User, Users, Package, LogOut, X, Moon, Sun, ClipboardCheck, Menu, LayoutGrid, Store, Heart, TrendingUp, FileCheck2, IndianRupee, Crown, Leaf, Sparkles, Wallet, Rocket, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Search, ShoppingCartIcon, User, Users, Package, LogOut, X, Moon, Sun, ClipboardCheck, Menu, LayoutGrid, Store, Heart, TrendingUp, FileCheck2, IndianRupee, Crown, Leaf, Sparkles, Wallet, Rocket } from 'lucide-react';
 import Image from 'next/image'
 import { AnimatePresence } from 'framer-motion';
 import { motion } from 'framer-motion';
@@ -70,10 +70,10 @@ function Nav({
   const [menuOpen, setMenuOpen] = useState(false)
   const trayRef = useRef<HTMLDivElement>(null)
 
-  const scrollTray = (dir: 'left' | 'right') => {
+  const handleTrayWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     if (trayRef.current) {
-      const amount = dir === 'left' ? -200 : 200
-      trayRef.current.scrollBy({ left: amount, behavior: 'smooth' })
+      e.preventDefault()
+      trayRef.current.scrollBy({ left: e.deltaY !== 0 ? e.deltaY : e.deltaX, behavior: 'smooth' })
     }
   }
   const [profileMenuPosition, setProfileMenuPosition] = useState<{
@@ -933,13 +933,7 @@ function Nav({
             animate={{ paddingTop: trayPaddingY, paddingBottom: trayPaddingY }}
             className="group/tray relative overflow-hidden rounded-b-[26px] border border-t-0 border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(36,51,36,0.98),rgba(15,26,15,0.94))] shadow-[0_24px_50px_-32px_rgba(0,0,0,0.32)] backdrop-blur-2xl supports-[backdrop-filter]:backdrop-blur-2xl"
           >
-            <button onClick={() => scrollTray('left')} className="absolute left-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur md:hidden shadow-lg border border-white/10">
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-            <button onClick={() => scrollTray('right')} className="absolute right-1 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur md:hidden shadow-lg border border-white/10">
-              <ChevronRight className="h-5 w-5" />
-            </button>
-            <div ref={trayRef} className="flex min-w-max items-center gap-1.5 overflow-x-auto px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div ref={trayRef} onWheel={handleTrayWheel} className="flex min-w-max items-center gap-1.5 overflow-x-auto px-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {consumerTrayItems.map((item) => {
                 const Icon = item.icon
                 return (

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../data/services/auth_service.dart';
 import '../constants/app_constants.dart';
 import '../storage/secure_storage_service.dart';
+import 'package:path_provider/path_provider.dart';
 import 'api_error.dart';
 
 class DioClient {
@@ -38,8 +39,9 @@ class DioClient {
         adapter.withCredentials = true;
       }
     } else {
+      final appDocDir = await getApplicationDocumentsDirectory();
       cookieJar = PersistCookieJar(
-        storage: FileStorage('cookies'),
+        storage: FileStorage('${appDocDir.path}/cookies'),
         ignoreExpires: false,
       );
       dio.interceptors.add(CookieManager(cookieJar));
@@ -56,11 +58,21 @@ class DioClient {
         },
         onError: (err, handler) async {
           final path = err.requestOptions.path;
+
+          // Public endpoints that work without auth — don't try to refresh
+          final isPublicEndpoint =
+              path.contains('/api/search') ||
+              path.contains('/api/homepage-data') ||
+              path.contains('/api/homepageData') ||
+              path.contains('/api/category');
+
           final shouldTryRefresh =
               err.response?.statusCode == 401 &&
+              !isPublicEndpoint &&
               !path.contains('/api/auth/csrf') &&
               !path.contains('/api/auth/callback') &&
-              !path.contains('/api/auth/signout');
+              !path.contains('/api/auth/signout') &&
+              !path.contains('/api/auth/session');
 
           if (shouldTryRefresh) {
             final refreshed = await AuthService(dio).tryRefresh();

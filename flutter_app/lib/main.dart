@@ -1,17 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter_stripe/flutter_stripe.dart';
 
 import 'core/constants/app_constants.dart';
 import 'core/storage/cache_service.dart';
 import 'core/theme/app_theme.dart';
 import 'data/providers.dart';
 import 'data/services/auth_service.dart';
-import 'features/auth/login_page.dart';
 import 'features/home/home_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // WARNING: Never use the sk_test (Secret Key) in the frontend. 
+  // You must replace this with your actual Stripe Publishable Key (pk_test_...)
+  try {
+  Stripe.publishableKey = 'pk_test_51TMNiKGFxS566w7Gz0Y2jjDJ1av1n3oBi6QzTE561jZT1Ss1GmGSqxwInbajY38pIUtDoo77KSfVb6I04ZWxzOlY00TYpUizcT'; // Put your pk_test_... key here
+   await Stripe.instance.applySettings();
+  } catch (e) {
+    debugPrint('Stripe init failed: $e');
+   }
+
   await Hive.initFlutter();
   await CacheService().init();
 
@@ -83,7 +94,8 @@ class FreshibyAppState extends ConsumerState<FreshibyApp> {
       );
     }
 
-    final initial = _authenticated ? const HomePage() : const LoginPage();
+    // Always open to browsing — login is only prompted when user tries to add to cart
+    const initial = HomePage();
 
     return MaterialApp(
       title: AppConstants.appName,

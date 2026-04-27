@@ -63,15 +63,22 @@ export async function POST(request: NextRequest) {
       upvoteCount: 0,
     })
 
-    // Award credits
-    await CreditWallet.create({
-      user: session.user.id,
-      type: 'credit',
-      amount: CREDIT_REWARD,
-      reason: `Demand request submitted: ${productName.trim()}`,
-      referenceType: 'demand_request',
-      referenceId: demandRequest._id,
-    })
+    // Award credits — use upsert to handle first-time and returning users
+    await CreditWallet.findOneAndUpdate(
+      { user: session.user.id },
+      {
+        $inc: { balance: CREDIT_REWARD },
+        $push: {
+          transactions: {
+            type: 'credit',
+            amount: CREDIT_REWARD,
+            reason: `Demand request submitted: ${productName.trim()}`,
+            createdAt: new Date(),
+          },
+        },
+      },
+      { upsert: true, new: true },
+    )
 
     return NextResponse.json(
       {
@@ -103,11 +110,13 @@ export async function GET(request: NextRequest) {
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') || '20')))
     const category = searchParams.get('category') || ''
     const city = searchParams.get('city') || ''
+    const area = searchParams.get('area') || ''
     const sort = searchParams.get('sort') || 'newest' // newest | trending | upvotes
 
     const filter: Record<string, unknown> = { status: 'open' }
     if (category) filter.category = category
     if (city) filter.city = { $regex: city, $options: 'i' }
+    if (area) filter.area = { $regex: area, $options: 'i' }
 
     let sortObj: Record<string, 1 | -1> = { createdAt: -1 }
     if (sort === 'upvotes') sortObj = { upvoteCount: -1, createdAt: -1 }

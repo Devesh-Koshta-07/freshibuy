@@ -34,3 +34,5 @@ PULSE_Business_Model_v2.docx
 PULSE_Business_Model_v2.txt
 PULSE_Business_Model.docx
 PULSE_Business_Model.txt
+.vercel
+.env*.local

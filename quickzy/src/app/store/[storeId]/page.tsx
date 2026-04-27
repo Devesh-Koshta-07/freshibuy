@@ -204,29 +204,33 @@ export default function PublicStorePage() {
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.03 }}
-                  className={`${cardClass} group transition hover:-translate-y-0.5`}
                 >
-                  {product.image && (
-                    <div className="relative mb-3 h-32 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                      <Image src={product.image} alt={product.name} fill className="object-cover transition group-hover:scale-[1.03]" sizes="300px" />
-                    </div>
-                  )}
-                  <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition">
-                    {product.name}
-                  </h3>
-                  {product.category && (
-                    <p className="mt-1 text-[10px] text-white/30">{product.category}</p>
-                  )}
-                  <div className="mt-2 flex items-center justify-between">
-                    <p className="text-base font-extrabold text-emerald-400">
-                      ₹{product.price}<span className="text-xs font-normal text-white/30">/{product.unit}</span>
-                    </p>
-                    {(product.stock ?? 0) > 0 ? (
-                      <span className="text-[10px] font-semibold text-emerald-300/60">In Stock</span>
-                    ) : (
-                      <span className="text-[10px] font-semibold text-red-400/60">Out of Stock</span>
+                  <Link
+                    href={`/product/${product._id}`}
+                    className={`${cardClass} group block transition hover:-translate-y-0.5`}
+                  >
+                    {product.image && (
+                      <div className="relative mb-3 h-32 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                        <Image src={product.image} alt={product.name} fill className="object-cover transition group-hover:scale-[1.03]" sizes="300px" />
+                      </div>
                     )}
-                  </div>
+                    <h3 className="text-sm font-bold text-white group-hover:text-emerald-300 transition">
+                      {product.name}
+                    </h3>
+                    {product.category && (
+                      <p className="mt-1 text-[10px] text-white/30">{product.category}</p>
+                    )}
+                    <div className="mt-2 flex items-center justify-between">
+                      <p className="text-base font-extrabold text-emerald-400">
+                        ₹{product.price}<span className="text-xs font-normal text-white/30">/{product.unit}</span>
+                      </p>
+                      {(product.stock ?? 0) > 0 ? (
+                        <span className="text-[10px] font-semibold text-emerald-300/60">In Stock</span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-red-400/60">Out of Stock</span>
+                      )}
+                    </div>
+                  </Link>
                 </motion.div>
               ))}
             </div>

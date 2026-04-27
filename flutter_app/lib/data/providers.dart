@@ -6,6 +6,8 @@ import '../data/services/cart_service.dart';
 import '../data/services/order_service.dart';
 import '../data/services/product_service.dart';
 import '../data/services/socket_service.dart';
+import '../data/services/ml_service.dart';
+import '../data/services/wallet_service.dart';
 
 final dioClientProvider = FutureProvider<DioClient>((ref) async {
   final client = await DioClient.create();
@@ -49,6 +51,22 @@ final orderServiceProvider = Provider<OrderService>((ref) {
 });
 
 final socketServiceProvider = Provider<SocketService>((ref) => SocketService());
+
+final mlServiceProvider = Provider<MLService>((ref) {
+  final dioClient = ref.watch(dioClientProvider).value;
+  if (dioClient == null) {
+    throw StateError('DioClient not initialized');
+  }
+  return MLService(dioClient);
+});
+
+final walletServiceProvider = Provider<WalletService>((ref) {
+  final dioClient = ref.watch(dioClientProvider).value;
+  if (dioClient == null) {
+    throw StateError('DioClient not initialized');
+  }
+  return WalletService(dioClient);
+});
 
 final authStateProvider = StateProvider<Map<String, dynamic>?>((ref) => null);
 
