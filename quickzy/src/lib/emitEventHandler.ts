@@ -17,6 +17,7 @@ type OrderRealtimeDoc = {
   groupId?: unknown
   assignment?: unknown
   assignedDeliveryBoy?: unknown
+  status?: unknown
 }
 
 type EmitOrderRealtimeOptions = {
