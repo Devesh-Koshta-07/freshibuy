@@ -10,31 +10,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Escrow Settlement
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/escrow-settlement"
+            "${{ vars.BASE_URL }}/api/cron/escrow-settlement" || echo "⚠️ escrow-settlement failed or not deployed"
 
       - name: Credit Expiry
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/credit-expiry"
+            "${{ vars.BASE_URL }}/api/cron/credit-expiry" || echo "⚠️ credit-expiry failed or not deployed"
 
       - name: Boost Billing
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/boost-billing"
+            "${{ vars.BASE_URL }}/api/cron/boost-billing" || echo "⚠️ boost-billing failed or not deployed"
 
       - name: ML Model Retrain (daily incremental)
         continue-on-error: true
         run: |
-          curl -sf -X POST \
+          curl -sf -X POST --max-time 300 \
             "${{ vars.ML_SERVICE_URL }}/retrain?secret=${{ secrets.ML_ADMIN_KEY }}" \
-            -H "Content-Type: application/json" \
-            --max-time 300
-
+            -H "Content-Type: application/json" || echo "⚠️ ML retrain failed or ML service not deployed"

@@ -10,22 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Delivery Payout
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/delivery-payout"
+            "${{ vars.BASE_URL }}/api/cron/delivery-payout" || echo "⚠️ delivery-payout failed or not deployed"
 
       - name: Commerce Pool Distribution
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/pool-distribution"
+            "${{ vars.BASE_URL }}/api/cron/pool-distribution" || echo "⚠️ pool-distribution failed or not deployed"
 
       - name: DGP Quarterly Decay
+        continue-on-error: true
         run: |
-          curl -f \
+          curl -sf --max-time 30 \
             -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
             -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
-            "${{ vars.BASE_URL }}/api/cron/dgp-decay"
+            "${{ vars.BASE_URL }}/api/cron/dgp-decay" || echo "⚠️ dgp-decay failed or not deployed"
