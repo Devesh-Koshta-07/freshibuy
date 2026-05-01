@@ -24,6 +24,7 @@ from datetime import datetime, timedelta
 
 from .entities import generate_users, generate_sellers, generate_products
 from .day_engine import simulate_day
+from .platform_engine import PlatformState, simulate_platform_day
 
 OUTPUT_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "simulation_output")
 
@@ -46,14 +47,22 @@ def run(days=90, seed_mongo=False):
     inventory_logs = []
     price_history = []
     daily_metrics = []
+    platform = PlatformState(rng)
 
     # ── Simulate each day ──
     for day in range(days):
         date = start_date + timedelta(days=day)
+        txn_before = len(transactions)
         n_new = simulate_day(
             day, date, users, sellers, products, rng,
             transactions, inventory_logs, price_history, daily_metrics,
         )
+
+        # Get today's transactions for platform engine
+        txns_today = transactions[txn_before:]
+
+        # Simulate platform behaviors (demands, upvotes, clusters, bids, reviews, group buys)
+        p_stats = simulate_platform_day(day, date, users, sellers, products, rng, txns_today, platform)
 
         # Add new users
         if n_new > 0:
@@ -66,7 +75,8 @@ def run(days=90, seed_mongo=False):
             m = daily_metrics[-1]
             print(f"  Day {day:3d} | GMV: Rs{m['gmv']:,.0f} | Txns: {m['transactions']:4d} | "
                   f"Active: {m['active_users']:4d} | Conv: {m['conversion_rate']:.1f}% | "
-                  f"Stockouts: {m['stockouts']}")
+                  f"Demands: {p_stats['demand_requests_today']} | Clusters: {p_stats['clusters_formed_today']} | "
+                  f"Pool: Rs{p_stats['commerce_pool_total']:,.0f}")
 
     # ── Export CSVs ──
     print(f"\n[SIM] Exporting to {OUTPUT_DIR}/")
@@ -143,14 +153,54 @@ def run(days=90, seed_mongo=False):
         "avg_order_value", "top_product", "stockouts",
     ])
 
+    # Platform data CSVs
+    _write_csv(os.path.join(OUTPUT_DIR, "demand_requests.csv"), platform.demand_requests, [
+        "id", "userId", "username", "title", "categoryPath", "maxPrice",
+        "city", "area", "upvotes", "downvotes", "status", "createdAt", "day",
+    ])
+
+    _write_csv(os.path.join(OUTPUT_DIR, "upvotes.csv"), platform.upvotes, [
+        "requestId", "userId", "vote", "createdAt", "day",
+    ])
+
+    _write_csv(os.path.join(OUTPUT_DIR, "demand_clusters.csv"), platform.demand_clusters, [
+        "id", "categoryPath", "city", "area", "signals", "priceCeiling",
+        "status", "isFlashCell", "winnerSeller", "createdAt", "day",
+    ])
+
+    _write_csv(os.path.join(OUTPUT_DIR, "supply_bids.csv"), platform.supply_bids, [
+        "id", "clusterId", "sellerId", "sellerName", "unitPrice",
+        "deliveryHours", "depositAmount", "bidScore", "status", "createdAt", "day",
+    ])
+
+    _write_csv(os.path.join(OUTPUT_DIR, "reviews.csv"), platform.reviews, [
+        "id", "transactionId", "userId", "rating", "comment", "sellerId", "createdAt", "day",
+    ])
+
+    _write_csv(os.path.join(OUTPUT_DIR, "group_buys.csv"), platform.group_buys, [
+        "id", "creatorId", "title", "categoryPath", "city", "targetQuantity",
+        "currentQuantity", "unitPrice", "discountPercent", "status", "createdAt", "day",
+    ])
+
+    # DGP wallet summary
+    dgp_list = sorted(platform.dgp_wallets.values(), key=lambda w: w["totalDgp"], reverse=True)
+    _write_csv(os.path.join(OUTPUT_DIR, "dgp_wallets.csv"), dgp_list, [
+        "userId", "username", "totalDgp", "lifetimeDgp", "quarter",
+    ])
+
     # Summary
-    _write_summary(daily_metrics, users, sellers, products, transactions, days)
+    _write_summary(daily_metrics, users, sellers, products, transactions, days, platform)
 
     print(f"[SIM] Done! {len(flat_txns)} transaction lines, {len(inventory_logs)} inventory events")
+    print(f"[SIM] Platform: {len(platform.demand_requests)} demands, "
+          f"{len(platform.upvotes)} votes, {len(platform.demand_clusters)} clusters, "
+          f"{len(platform.supply_bids)} bids, {len(platform.reviews)} reviews, "
+          f"{len(platform.group_buys)} group buys, "
+          f"Pool: Rs{platform.commerce_pool['totalAmount']:,.0f}")
 
     # ── Seed MongoDB ──
     if seed_mongo:
-        _seed_mongo(users, sellers, products, transactions)
+        _seed_mongo(users, sellers, products, transactions, platform)
 
     return {
         "users": len(users),
@@ -170,7 +220,7 @@ def _write_csv(path, data, fields):
     print(f"  -> {os.path.basename(path)}: {len(data)} rows")
 
 
-def _write_summary(metrics, users, sellers, products, transactions, days):
+def _write_summary(metrics, users, sellers, products, transactions, days, platform=None):
     total_gmv = sum(m["gmv"] for m in metrics)
     total_txns = sum(m["transactions"] for m in metrics)
     peak_day = max(metrics, key=lambda m: m["gmv"])
@@ -230,6 +280,17 @@ def _write_summary(metrics, users, sellers, products, transactions, days):
 - Recommendation systems (transactions.csv with user preferences)
 - Supply chain optimization (inventory_logs.csv + products.csv)
 - Fraud detection training (anomaly patterns in transactions)
+
+## PULSE 3.0 Platform Data
+- **Demand Requests**: {len(platform.demand_requests) if platform else 0} total
+- **Upvotes/Downvotes**: {len(platform.upvotes) if platform else 0} votes cast
+- **Demand Clusters**: {len(platform.demand_clusters) if platform else 0} auto-formed
+- **Seller Bids**: {len(platform.supply_bids) if platform else 0} bids submitted
+- **Reviews**: {len(platform.reviews) if platform else 0} reviews
+- **Group Buys**: {len(platform.group_buys) if platform else 0} created
+- **DGP Holders**: {len(platform.dgp_wallets) if platform else 0} wallets
+- **Commerce Pool**: Rs {platform.commerce_pool['totalAmount']:,.0f if platform else 0}
+- Top DGP holder: {sorted(platform.dgp_wallets.values(), key=lambda w: w['totalDgp'], reverse=True)[0]['username'] if platform and platform.dgp_wallets else 'N/A'} ({sorted(platform.dgp_wallets.values(), key=lambda w: w['totalDgp'], reverse=True)[0]['totalDgp'] if platform and platform.dgp_wallets else 0} DGP)
 """
 
     path = os.path.join(OUTPUT_DIR, "summary.md")
@@ -238,7 +299,7 @@ def _write_summary(metrics, users, sellers, products, transactions, days):
     print("  -> summary.md written")
 
 
-def _seed_mongo(users, sellers, products, transactions):
+def _seed_mongo(users, sellers, products, transactions, platform=None):
     """Seed simulation data into MongoDB for live platform use."""
     try:
         from pymongo import MongoClient
@@ -248,7 +309,7 @@ def _seed_mongo(users, sellers, products, transactions):
 
         print("\n[SIM] Seeding MongoDB...")
 
-        # Seed users as grocery items (products → groceries collection)
+        # Seed grocery products
         grocery_docs = []
         for p in products:
             if not p["is_active"]:
@@ -274,7 +335,7 @@ def _seed_mongo(users, sellers, products, transactions):
 
         # Seed orders
         order_docs = []
-        for t in transactions[:500]:  # Limit to 500 for performance
+        for t in transactions[:500]:
             order_docs.append({
                 "totalAmount": t["total_amount"],
                 "items": [{
@@ -292,6 +353,85 @@ def _seed_mongo(users, sellers, products, transactions):
         if order_docs:
             result = db["orders"].insert_many(order_docs)
             print(f"  -> Inserted {len(result.inserted_ids)} orders")
+
+        # ── Seed Platform Data ──
+        if platform:
+            # Demand requests
+            if platform.demand_requests:
+                dr_docs = [{
+                    "title": r["title"], "description": r["description"],
+                    "categoryPath": r["categoryPath"], "maxPrice": r["maxPrice"],
+                    "city": r["city"], "area": r.get("area", ""),
+                    "upvotes": r["upvotes"], "downvotes": r["downvotes"],
+                    "status": r["status"],
+                    "createdAt": datetime.fromisoformat(r["createdAt"]),
+                } for r in platform.demand_requests]
+                result = db["demandrequests"].insert_many(dr_docs)
+                print(f"  -> Inserted {len(result.inserted_ids)} demand requests")
+
+            # Demand clusters
+            if platform.demand_clusters:
+                dc_docs = [{
+                    "categoryPath": c["categoryPath"], "city": c["city"],
+                    "area": c.get("area", ""), "signals": c["signals"],
+                    "priceCeiling": c["priceCeiling"], "status": c["status"],
+                    "isFlashCell": c["isFlashCell"],
+                    "winnerSeller": c.get("winnerSeller"),
+                    "broadcastAt": datetime.fromisoformat(c["broadcastAt"]) if c.get("broadcastAt") else None,
+                    "expiryAt": datetime.fromisoformat(c["expiryAt"]) if c.get("expiryAt") else None,
+                    "createdAt": datetime.fromisoformat(c["createdAt"]),
+                } for c in platform.demand_clusters]
+                result = db["demandclusters"].insert_many(dc_docs)
+                print(f"  -> Inserted {len(result.inserted_ids)} demand clusters")
+
+            # Supply bids
+            if platform.supply_bids:
+                sb_docs = [{
+                    "unitPrice": b["unitPrice"], "deliveryHours": b["deliveryHours"],
+                    "depositAmount": b["depositAmount"], "bidScore": b["bidScore"],
+                    "status": b["status"],
+                    "createdAt": datetime.fromisoformat(b["createdAt"]),
+                } for b in platform.supply_bids]
+                result = db["supplybids"].insert_many(sb_docs)
+                print(f"  -> Inserted {len(result.inserted_ids)} supply bids")
+
+            # DGP wallets
+            if platform.dgp_wallets:
+                dw_docs = [{
+                    "totalDgp": w["totalDgp"], "lifetimeDgp": w["lifetimeDgp"],
+                    "quarter": w["quarter"],
+                    "rewardsLog": [{
+                        "action": r["action"], "dgpEarned": r["dgpEarned"],
+                        "categoryPath": r.get("categoryPath", ""),
+                        "details": r.get("details", ""),
+                        "createdAt": datetime.fromisoformat(r["createdAt"]) if r.get("createdAt") else datetime.now(),
+                    } for r in w["rewardsLog"][-50:]],  # Last 50 entries
+                } for w in platform.dgp_wallets.values()]
+                result = db["dgpwallets"].insert_many(dw_docs)
+                print(f"  -> Inserted {len(result.inserted_ids)} DGP wallets")
+
+            # Commerce pool
+            db["commercepools"].insert_one({
+                "quarter": "Q2-2026",
+                "totalAmount": platform.commerce_pool["totalAmount"],
+                "contributionCount": len(platform.commerce_pool["contributions"]),
+                "createdAt": datetime.now(),
+            })
+            print(f"  -> Commerce pool: Rs {platform.commerce_pool['totalAmount']:,.0f}")
+
+            # Group buys
+            if platform.group_buys:
+                gb_docs = [{
+                    "title": g["title"], "categoryPath": g["categoryPath"],
+                    "city": g["city"], "targetQuantity": g["targetQuantity"],
+                    "currentQuantity": g["currentQuantity"],
+                    "unitPrice": g["unitPrice"], "discountPercent": g["discountPercent"],
+                    "participantCount": len(g["participants"]),
+                    "status": g["status"],
+                    "createdAt": datetime.fromisoformat(g["createdAt"]),
+                } for g in platform.group_buys]
+                result = db["groupbuys"].insert_many(gb_docs)
+                print(f"  -> Inserted {len(result.inserted_ids)} group buys")
 
         print("[SIM] MongoDB seeding complete!")
 
