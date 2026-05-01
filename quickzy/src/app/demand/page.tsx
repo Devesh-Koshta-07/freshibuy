@@ -102,18 +102,44 @@ export default function DemandFeedPage() {
       const res = await fetch(`/api/demand/request?${params}`, { credentials: 'include' })
       const data = await res.json()
       if (res.ok) {
-        setRequests(data.requests ?? [])
+        const items: DemandItem[] = data.requests ?? []
+        setRequests(items)
         setTotalPages(data.totalPages ?? 1)
+
+        // Load user vote states for all visible items
+        if (session?.user?.id && items.length > 0) {
+          const voteStates: Record<string, 'up' | 'down' | null> = {}
+          await Promise.allSettled(
+            items.map(async (item) => {
+              try {
+                const vr = await fetch(`/api/demand/${item._id}/upvote`, { credentials: 'include' })
+                if (vr.ok) {
+                  const vd = await vr.json()
+                  voteStates[item._id] = vd.upvoted ? 'up' : vd.downvoted ? 'down' : null
+                  // Also sync the counts from the vote endpoint (single source of truth)
+                  if (vd.upvoteCount !== undefined) {
+                    item.upvoteCount = vd.upvoteCount
+                    item.downvoteCount = vd.downvoteCount ?? 0
+                  }
+                }
+              } catch { /* ignore */ }
+            }),
+          )
+          setVotedMap(voteStates)
+          // Re-set requests with synced counts
+          setRequests([...items])
+        }
       }
     } catch {
       toast.error('Failed to load demand feed')
     } finally {
       setLoading(false)
     }
-  }, [page, sort, category, cityFilter, areaFilter])
+  }, [page, sort, category, cityFilter, areaFilter, session?.user?.id])
 
   useEffect(() => {
     void loadFeed()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadFeed])
 
   // ── Socket.io real-time vote updates ─────────────────────────────
@@ -255,7 +281,8 @@ export default function DemandFeedPage() {
   const getImage = (item: DemandItem) => {
     if (item.imageUrls?.length) return item.imageUrls[0]
     if (item.photoUrl) return item.photoUrl
-    return null
+    // Generate a placeholder with product name
+    return `https://placehold.co/600x400/1a2e1a/22c55e?text=${encodeURIComponent(item.productName.slice(0, 20))}`
   }
 
   return (
@@ -469,17 +496,16 @@ export default function DemandFeedPage() {
                       <div className="min-w-0 flex-1">
                         <Link href={`/demand/${item._id}`} className="block">
                           {/* Image hero */}
-                          {image && (
-                            <div className="relative mb-3 h-44 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
-                              <Image
-                                src={image}
-                                alt={item.productName}
-                                fill
-                                className="object-cover transition group-hover:scale-[1.02]"
-                                sizes="(max-width: 768px) 100vw, 600px"
-                              />
-                            </div>
-                          )}
+                          <div className="relative mb-3 h-44 overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                            <Image
+                              src={image || '/placeholder.png'}
+                              alt={item.productName}
+                              fill
+                              className="object-cover transition group-hover:scale-[1.02]"
+                              sizes="(max-width: 768px) 100vw, 600px"
+                              unoptimized={image?.includes('placehold.co')}
+                            />
+                          </div>
 
                           {/* Title + badges */}
                           <div className="flex items-start justify-between gap-2">
@@ -503,33 +529,42 @@ export default function DemandFeedPage() {
                             </div>
                           </div>
 
-                          {/* Meta row */}
-                          <div className="mt-2 flex flex-wrap items-center gap-3">
-                            <span className="rounded-lg bg-white/8 px-2.5 py-1 text-[11px] font-semibold text-white/50">
+                          {/* Info tags row */}
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[10px] font-bold text-emerald-300">
+                              <Sparkles className="h-3 w-3" />
                               {item.category}
                             </span>
                             {item.city && (
-                              <span className="flex items-center gap-1 text-[11px] text-white/30">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-white/8 px-2.5 py-1 text-[10px] font-semibold text-white/50">
                                 <MapPin className="h-3 w-3" />
                                 {item.area ? `${item.area}, ` : ''}{item.city}
                               </span>
                             )}
-                            <span className="text-[11px] text-white/25">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-white/6 px-2.5 py-1 text-[10px] text-white/30">
+                              <Clock className="h-3 w-3" />
                               {timeAgo(item.createdAt)}
                             </span>
+                            {item.status === 'open' && (
+                              <span className="rounded-full bg-blue-500/12 px-2 py-0.5 text-[9px] font-bold text-blue-300">Open</span>
+                            )}
+                            {item.status === 'fulfilled' && (
+                              <span className="rounded-full bg-green-500/12 px-2 py-0.5 text-[9px] font-bold text-green-300">Fulfilled</span>
+                            )}
                           </div>
 
                           {/* Description */}
                           {item.description && (
-                            <p className="mt-3 text-sm leading-relaxed text-white/45">
+                            <p className="mt-3 text-sm leading-relaxed text-white/45 line-clamp-2">
                               {item.description}
                             </p>
                           )}
 
                           {/* Price Range */}
                           {(item.priceRangeMin !== undefined || item.priceRangeMax !== undefined) && (
-                            <p className="mt-2 text-xs font-semibold text-emerald-400/60">
-                              Budget: ₹{item.priceRangeMin ?? 0} – ₹{item.priceRangeMax ?? '∞'}
+                            <p className="mt-2 text-xs font-bold text-emerald-400">
+                              ₹{item.priceRangeMin ?? 0} – ₹{item.priceRangeMax ?? '∞'}
+                              <span className="ml-1 text-[10px] font-normal text-white/30">expected budget</span>
                             </p>
                           )}
                         </Link>

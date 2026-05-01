@@ -119,6 +119,7 @@ export default function DemandRequestDetailClient({ requestId }: { requestId: st
   const [commentText, setCommentText] = useState('')
   const [submittingComment, setSubmittingComment] = useState(false)
   const [selectedImage, setSelectedImage] = useState(0)
+  const [preordering, setPreordering] = useState(false)
 
   useEffect(() => {
     const lockinState = searchParams.get('lockin')
@@ -235,10 +236,49 @@ export default function DemandRequestDetailClient({ requestId }: { requestId: st
     }
   }
 
+  const handlePreorder = async () => {
+    if (preordering) return
+    setPreordering(true)
+    try {
+      const res = await fetch(`/api/demand/preorder/${requestId}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        if (res.status === 401) {
+          toast.error('Sign in to pre-order')
+        } else {
+          throw new Error(data.message || 'Failed to pre-order')
+        }
+        return
+      }
+      // Server returns { preordered: boolean, preorderCount: number }
+      setItem((prev) =>
+        prev ? {
+          ...prev,
+          hasPreordered: data.preordered ?? !prev.hasPreordered,
+          preorderCount: data.preorderCount ?? prev.preorderCount,
+        } : prev,
+      )
+      if (data.preordered) {
+        toast.success('Pre-order placed! You\'ll be notified when available.', { icon: '🛒' })
+        if (data.creditsEarned) toast.success(`+${data.creditsEarned} credits earned!`)
+      } else {
+        toast('Pre-order removed', { icon: '↩️' })
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to pre-order')
+    } finally {
+      setPreordering(false)
+    }
+  }
+
   const images = useMemo(() => {
     if (!item) return ['/placeholder.png']
     const heroImages = item.imageUrls?.length ? item.imageUrls : item.photoUrl ? [item.photoUrl] : []
-    return heroImages.length > 0 ? heroImages : ['/placeholder.png']
+    return heroImages.length > 0 ? heroImages : [`https://placehold.co/600x600/1a2e1a/22c55e?text=${encodeURIComponent(item.productName.slice(0, 20))}`]
   }, [item])
 
   if (loading) {
@@ -297,6 +337,7 @@ export default function DemandRequestDetailClient({ requestId }: { requestId: st
                 className="object-contain p-8"
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 priority
+                unoptimized={images[selectedImage]?.includes('placehold.co')}
                 placeholder="blur"
                 blurDataURL={getBlurDataURL('#eef3ef')}
               />
@@ -320,6 +361,7 @@ export default function DemandRequestDetailClient({ requestId }: { requestId: st
                       alt={`${item.productName} view ${index + 1}`}
                       className="object-contain p-2"
                       sizes="80px"
+                      unoptimized={image?.includes('placehold.co')}
                       placeholder="blur"
                       blurDataURL={getBlurDataURL('#eef3ef')}
                     />
@@ -375,14 +417,20 @@ export default function DemandRequestDetailClient({ requestId }: { requestId: st
                 <div className="min-w-0 flex-1">
                   <motion.button
                     whileTap={{ scale: 0.97 }}
-                    className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl px-8 py-4 text-base font-bold text-white shadow-xl transition-all duration-300 ${
+                    onClick={() => void handlePreorder()}
+                    disabled={preordering}
+                    className={`inline-flex w-full items-center justify-center gap-3 rounded-2xl px-8 py-4 text-base font-bold text-white shadow-xl transition-all duration-300 disabled:opacity-70 ${
                       item.hasPreordered
-                        ? 'bg-violet-600 hover:-translate-y-0.5 hover:bg-violet-500 shadow-[0_20px_40px_-20px_rgba(139,92,246,0.44)]'
+                        ? 'bg-emerald-600 hover:-translate-y-0.5 hover:bg-emerald-500 shadow-[0_20px_40px_-20px_rgba(34,197,94,0.44)]'
                         : 'bg-violet-500 hover:-translate-y-0.5 hover:bg-violet-400 shadow-[0_20px_40px_-20px_rgba(139,92,246,0.44)]'
                     }`}
                   >
-                    <ShoppingBag className="h-5 w-5" />
-                    {item.hasPreordered ? 'Pre-ordered!' : 'Pre-order Now'}
+                    {preordering ? (
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <ShoppingBag className="h-5 w-5" />
+                    )}
+                    {preordering ? 'Processing...' : item.hasPreordered ? '✓ Pre-ordered!' : 'Pre-order Now'}
                   </motion.button>
                 </div>
 
