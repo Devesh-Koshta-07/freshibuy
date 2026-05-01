@@ -24,6 +24,7 @@ import {
 import toast from 'react-hot-toast'
 import { useSession } from 'next-auth/react'
 import Nav from '@/components/Nav'
+import PulseWalletTab from '@/components/PulseWalletTab'
 
 const cardClass =
   'relative overflow-hidden rounded-[1.75rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] p-6 shadow-[0_24px_70px_-56px_rgba(0,0,0,0.45)] backdrop-blur-2xl'
@@ -120,6 +121,7 @@ export default function WalletPage() {
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState<'all' | 'credit' | 'debit'>('all')
   const [showAchievements, setShowAchievements] = useState(true)
+  const [activeTab, setActiveTab] = useState<'credits' | 'pulse'>('credits')
 
   const { data: session } = useSession()
   const navUser = session?.user ? { 
@@ -193,12 +195,36 @@ export default function WalletPage() {
           </Link>
 
           <h1 className="mt-6 text-4xl font-extrabold tracking-[-0.04em] text-white sm:text-5xl">
-            Credit Wallet
+            Wallet
           </h1>
           <p className="mt-3 text-sm leading-7 text-[var(--freshiby-text-muted)]">
-            Earn credits by requesting products, getting upvotes, and helping shape demand.
+            Earn credits and Demand Genome Points by requesting products and shaping demand.
           </p>
+
+          {/* Tab Switcher */}
+          <div className="mt-5 inline-flex rounded-xl border border-white/10 bg-white/5 p-1">
+            {(['credits', 'pulse'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`rounded-lg px-5 py-2.5 text-sm font-semibold capitalize transition ${
+                  activeTab === tab
+                    ? tab === 'pulse'
+                      ? 'bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-sm'
+                      : 'bg-white text-[#0b1110] shadow-sm'
+                    : 'text-white/50 hover:text-white/70'
+                }`}
+              >
+                {tab === 'pulse' ? '⬡ PULSE DGP' : '💳 Credits'}
+              </button>
+            ))}
+          </div>
         </motion.header>
+
+        {activeTab === 'pulse' ? (
+          <PulseWalletTab />
+        ) : (
+        <>
 
         {/* Balance Card */}
         <motion.div
@@ -439,6 +465,8 @@ export default function WalletPage() {
             </div>
           )}
         </motion.section>
+        </>
+        )}
       </div>
     </div>
     </>

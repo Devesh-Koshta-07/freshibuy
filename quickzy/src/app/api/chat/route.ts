@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Build request to ML service
+    // Build request to ML service (includes RAG + MCP pipeline)
     const mlPayload = {
       user_id: session?.user?.id || "anonymous",
       question: question.slice(0, 1000), // Cap message length
@@ -40,6 +40,12 @@ export async function POST(req: NextRequest) {
       answer: data.answer,
       mode: data.mode,
       confidence: data.confidence,
+      // RAG metadata — tells frontend what data sources were used
+      rag: {
+        intent: data.rag_intent || null,
+        sources: data.rag_sources || null,
+        dataPointsUsed: data.data_points_used || 0,
+      },
     });
   } catch (error: unknown) {
     console.error("[Chat API]", error);
@@ -50,6 +56,7 @@ export async function POST(req: NextRequest) {
         "I'm sorry, the prediction service is currently unavailable. Please try again in a few moments. Make sure the ML service is running on port 8000.",
       mode: "normal",
       confidence: null,
+      rag: null,
     });
   }
 }

@@ -3,6 +3,7 @@ import { auth } from '@/auth'
 import connectDB from '@/lib/db'
 import DemandRequest from '@/models/demandRequest.model'
 import CreditWallet from '@/models/creditWallet.model'
+import { awardDGP } from '@/lib/dgpRewards'
 
 const MAX_DAILY_REQUESTS = 5
 const CREDIT_REWARD = 5
@@ -80,11 +81,20 @@ export async function POST(request: NextRequest) {
       { upsert: true, new: true },
     )
 
+    // PULSE 3.0 — Award Demand Genome Points (DGP) for the demand signal
+    const categoryPath = `grocery/${(category || '').trim().toLowerCase().replace(/\s+/g, '-')}`
+    const dgpResult = await awardDGP({
+      userId: session.user.id,
+      categoryPath,
+      action: 'request',
+    })
+
     return NextResponse.json(
       {
         message: 'Request submitted successfully',
         request: demandRequest,
         creditsEarned: CREDIT_REWARD,
+        dgpAwarded: dgpResult.awarded,
       },
       { status: 201 },
     )
@@ -120,7 +130,77 @@ export async function GET(request: NextRequest) {
 
     let sortObj: Record<string, 1 | -1> = { createdAt: -1 }
     if (sort === 'upvotes') sortObj = { upvoteCount: -1, createdAt: -1 }
-    if (sort === 'trending') sortObj = { upvoteCount: -1, createdAt: -1 }
+
+    // ── Trending uses HackerNews-style ranking ────────────────────────
+    // score = (upvotes - downvotes + 1)^0.8 / (ageInHours + 2)^1.2
+    // Recent hot posts rank above older cold posts
+    if (sort === 'trending') {
+      const pipeline: any[] = [
+        { $match: filter },
+        {
+          $addFields: {
+            _score: {
+              $divide: [
+                {
+                  $pow: [
+                    { $add: [{ $subtract: [{ $ifNull: ['$upvoteCount', 0] }, { $ifNull: ['$downvoteCount', 0] }] }, 1] },
+                    0.8,
+                  ],
+                },
+                {
+                  $pow: [
+                    {
+                      $add: [
+                        { $divide: [{ $subtract: [new Date(), '$createdAt'] }, 3600000] }, // age in hours
+                        2,
+                      ],
+                    },
+                    1.2,
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        { $sort: { _score: -1 as const } },
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: 'users',
+            localField: 'user',
+            foreignField: '_id',
+            as: '_user',
+            pipeline: [{ $project: { name: 1, image: 1 } }],
+          },
+        },
+        {
+          $addFields: {
+            user: { $arrayElemAt: ['$_user', 0] },
+          },
+        },
+        {
+          $project: {
+            productName: 1, category: 1, productDescription: 1, city: 1, area: 1,
+            upvoteCount: 1, downvoteCount: 1, commentCount: 1, preorderCount: 1,
+            priceRange: 1, photoUrl: 1, imageUrls: 1, status: 1, createdAt: 1,
+            user: 1, _score: 1,
+          },
+        },
+      ]
+
+      const [trendingRequests, total] = await Promise.all([
+        DemandRequest.aggregate(pipeline),
+        DemandRequest.countDocuments(filter),
+      ])
+
+      return NextResponse.json({
+        requests: trendingRequests,
+        total,
+        page,
+        totalPages: Math.ceil(total / limit),
+      })
+    }
 
     const [requests, total] = await Promise.all([
       DemandRequest.find(filter)

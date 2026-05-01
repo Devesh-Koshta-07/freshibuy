@@ -24,6 +24,7 @@ import {
 import toast from 'react-hot-toast'
 import { useSession } from 'next-auth/react'
 import Nav from '@/components/Nav'
+import DgpLeaderboard from '@/components/DgpLeaderboard'
 
 const cardClass =
   'relative overflow-hidden rounded-[1.75rem] border border-[var(--freshiby-border)] bg-[linear-gradient(180deg,rgba(28,43,28,0.96)_0%,rgba(15,26,15,0.98)_100%)] p-5 shadow-[0_24px_70px_-56px_rgba(0,0,0,0.45)] backdrop-blur-2xl'
@@ -115,8 +116,83 @@ export default function DemandFeedPage() {
     void loadFeed()
   }, [loadFeed])
 
+  // ── Socket.io real-time vote updates ─────────────────────────────
+  useEffect(() => {
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_SERVER
+    if (!socketUrl) return
+
+    let socket: any = null
+
+    import('socket.io-client').then(({ io }) => {
+      socket = io(socketUrl, { transports: ['websocket', 'polling'] })
+
+      // Live vote count broadcast — update feed items in real-time
+      socket.on('demand:vote:updated', (data: {
+        requestId: string
+        upvoteCount: number
+        downvoteCount: number
+        score: number
+      }) => {
+        setRequests((prev) =>
+          prev.map((r) =>
+            r._id === data.requestId
+              ? { ...r, upvoteCount: data.upvoteCount, downvoteCount: data.downvoteCount }
+              : r,
+          ),
+        )
+      })
+
+      // PULSE cluster formation alert
+      socket.on('pulse:cluster:formed', (data: { categoryPath: string; signals: number; city: string }) => {
+        const name = data.categoryPath.replace('grocery/', '').replace(/-/g, ' ')
+        toast.success(`🔥 ${name} cluster formed in ${data.city} (${data.signals} signals!)`, { duration: 5000 })
+      })
+    }).catch(() => {})
+
+    return () => {
+      if (socket) socket.disconnect()
+    }
+  }, [])
+
   const handleVote = async (requestId: string, value: 1 | -1) => {
+    if (votingId) return // prevent rapid clicks
     setVotingId(requestId)
+
+    // ── Optimistic UI: update immediately ────────────────────────────
+    const prevRequests = [...requests]
+    const prevVotedMap = { ...votedMap }
+    const currentVote = votedMap[requestId] ?? null
+    const targetItem = requests.find((r) => r._id === requestId)
+    if (!targetItem) { setVotingId(null); return }
+
+    const isToggleOff = (value === 1 && currentVote === 'up') || (value === -1 && currentVote === 'down')
+    const isSwitch = currentVote && !isToggleOff
+
+    setRequests((prev) =>
+      prev.map((r) => {
+        if (r._id !== requestId) return r
+        let up = r.upvoteCount ?? 0
+        let down = r.downvoteCount ?? 0
+
+        if (isToggleOff) {
+          if (value === 1) up = Math.max(0, up - 1)
+          else down = Math.max(0, down - 1)
+        } else if (isSwitch) {
+          if (value === 1) { up += 1; down = Math.max(0, down - 1) }
+          else { down += 1; up = Math.max(0, up - 1) }
+        } else {
+          if (value === 1) up += 1
+          else down += 1
+        }
+        return { ...r, upvoteCount: up, downvoteCount: down }
+      }),
+    )
+    setVotedMap((prev) => ({
+      ...prev,
+      [requestId]: isToggleOff ? null : value === 1 ? 'up' : 'down',
+    }))
+
+    // ── Server request ───────────────────────────────────────────────
     try {
       const res = await fetch(`/api/demand/${requestId}/upvote`, {
         method: 'POST',
@@ -125,15 +201,13 @@ export default function DemandFeedPage() {
         body: JSON.stringify({ value }),
       })
       const data = await res.json()
+
       if (res.ok) {
+        // Server confirmed — sync exact counts
         setRequests((prev) =>
           prev.map((r) =>
             r._id === requestId
-              ? {
-                  ...r,
-                  upvoteCount: data.upvoteCount ?? r.upvoteCount,
-                  downvoteCount: data.downvoteCount ?? r.downvoteCount ?? 0,
-                }
+              ? { ...r, upvoteCount: data.upvoteCount ?? r.upvoteCount, downvoteCount: data.downvoteCount ?? r.downvoteCount }
               : r,
           ),
         )
@@ -142,11 +216,27 @@ export default function DemandFeedPage() {
           [requestId]: data.upvoted ? 'up' : data.downvoted ? 'down' : null,
         }))
         if (data.creditsEarned) toast.success(`+${data.creditsEarned} credits earned!`)
+        if (data.dgpAwarded) toast.success(`+${data.dgpAwarded} DGP earned!`, { icon: '🧬' })
+      } else if (res.status === 429) {
+        // Rate limited — rollback optimistic update
+        setRequests(prevRequests)
+        setVotedMap(prevVotedMap)
+        toast.error('Too many votes — slow down!')
+      } else if (res.status === 409) {
+        // Duplicate / lock conflict — rollback
+        setRequests(prevRequests)
+        setVotedMap(prevVotedMap)
       } else {
+        // Other error — rollback
+        setRequests(prevRequests)
+        setVotedMap(prevVotedMap)
         toast.error(data.message || 'Failed to vote')
       }
     } catch {
-      toast.error('Network error')
+      // Network failure — rollback optimistic update
+      setRequests(prevRequests)
+      setVotedMap(prevVotedMap)
+      toast.error('Network error — vote not saved')
     } finally {
       setVotingId(null)
     }
@@ -517,6 +607,16 @@ export default function DemandFeedPage() {
             )}
           </div>
         )}
+
+        {/* PULSE DGP Leaderboard */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+          className="mt-8"
+        >
+          <DgpLeaderboard />
+        </motion.div>
       </div>
     </div>
     </>

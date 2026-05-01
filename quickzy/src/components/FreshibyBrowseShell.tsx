@@ -18,6 +18,7 @@ import { LayoutGrid } from 'lucide-react'
 import ComboStrip from './ComboStrip'
 import DeferredSection from './DeferredSection'
 import DemandLeaderboard from './DemandLeaderboard'
+import DemandSignalPanel from './DemandSignalPanel'
 import DynamicAisles from './DynamicAisles'
 import HeroSection from './HeroSection'
 import ProgressiveProductGrid from './ProgressiveProductGrid'
@@ -296,6 +297,13 @@ export default function FreshibyBrowseShell({
 
         <div className="mt-6 px-2 sm:px-4 lg:px-4 xl:px-5">
           <DemandLeaderboard />
+        </div>
+
+        {/* PULSE 3.0 — Live Demand Signal Panel */}
+        <div className="mt-5 px-2 sm:px-4 lg:px-4 xl:px-5">
+          <DeferredSection minHeight={200}>
+            <DemandSignalPanel />
+          </DeferredSection>
         </div>
 
         {/* AI Dynamic Aisles — personalized per user */}

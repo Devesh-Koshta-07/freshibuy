@@ -9,6 +9,7 @@ import {
   Bell,
   Coins,
   FileText,
+  Gavel,
   ListPlus,
   Loader2,
   Package,
@@ -32,6 +33,7 @@ import {
 
 import AdminNotifications from '@/components/admin/AdminNotifications'
 import StockThisWidget from '@/components/admin/StockThisWidget'
+import SellerBidDashboard from '@/components/SellerBidDashboard'
 
 const cardClass =
   'rounded-[1.75rem] border border-white/35 bg-white/60 p-6 shadow-[0_24px_70px_-56px_rgba(7,26,19,0.55)] backdrop-blur-2xl dark:border-white/10 dark:bg-white/5'
@@ -124,7 +126,7 @@ export default function AdminDashboardClient() {
   const [wallet, setWallet] = useState<WalletHistoryResponse | null>(null)
   const [listingHistory, setListingHistory] = useState<ListingHistoryItem[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<'overview' | 'notifications'>('overview')
+  const [activeTab, setActiveTab] = useState<'overview' | 'notifications' | 'pulse'>('overview')
 
   useEffect(() => {
     const load = async () => {
@@ -291,6 +293,7 @@ export default function AdminDashboardClient() {
           <div className="mt-5 flex rounded-2xl border border-white/30 bg-white/40 p-1 dark:border-white/10 dark:bg-white/5">
             {[
               { key: 'overview' as const, icon: BarChart3, label: 'Overview' },
+              { key: 'pulse' as const, icon: Gavel, label: 'PULSE Bids' },
               { key: 'notifications' as const, icon: Bell, label: 'Notifications' },
             ].map(({ key, icon: Icon, label }) => (
               <button
@@ -613,6 +616,8 @@ export default function AdminDashboardClient() {
             </>
           )}
         </>
+      ) : activeTab === 'pulse' ? (
+        <SellerBidDashboard />
       ) : (
         <AdminNotifications />
       )}

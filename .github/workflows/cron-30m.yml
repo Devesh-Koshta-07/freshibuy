@@ -11,8 +11,28 @@ jobs:
     steps:
       - name: Demand Threshold
         run: |
-          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/demand-threshold
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/demand-threshold"
 
       - name: Upvote Anomaly
         run: |
-          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/upvote-anomaly
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/upvote-anomaly"
+
+      - name: Flash Cell Detection
+        run: |
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/flash-cell"
+
+      - name: Bid Resolution
+        run: |
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/bid-resolution"

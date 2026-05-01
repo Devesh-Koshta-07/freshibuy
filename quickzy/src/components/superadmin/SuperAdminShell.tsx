@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
-import { BarChart3, DollarSign, LayoutDashboard, LogOut, Settings, Shield, Store, Users } from 'lucide-react'
+import { BarChart3, DollarSign, Hexagon, LayoutDashboard, LogOut, Settings, Shield, Store, Users } from 'lucide-react'
 import { signOut } from 'next-auth/react'
 
 import type { IUser } from '@/redux/userSlice'
@@ -16,6 +16,7 @@ const navItems = [
   { href: '/superadmin/stores', label: 'Stores', icon: Store, description: 'Seller control layer' },
   { href: '/superadmin/users', label: 'Users', icon: Users, description: 'Wallets and trust' },
   { href: '/superadmin/demand-graph', label: 'Demand Graph', icon: BarChart3, description: 'Intent intelligence' },
+  { href: '/superadmin/pulse', label: 'PULSE Network', icon: Hexagon, description: 'Living commerce engine' },
   { href: '/superadmin/settings', label: 'Settings', icon: Settings, description: 'Rates and switches' },
 ]
 

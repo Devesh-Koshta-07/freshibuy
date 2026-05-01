@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, startTransition } from 'react'
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { Search, ShoppingCartIcon, User, Users, Package, LogOut, X, Moon, Sun, ClipboardCheck, Menu, LayoutGrid, Store, Heart, TrendingUp, FileCheck2, IndianRupee, Crown, Leaf, Sparkles, Wallet, Rocket } from 'lucide-react';
+import { Search, ShoppingCartIcon, User, Users, Package, LogOut, X, Moon, Sun, ClipboardCheck, Menu, LayoutGrid, Store, Heart, TrendingUp, FileCheck2, IndianRupee, Crown, Leaf, Sparkles, Wallet, Rocket, Hexagon } from 'lucide-react';
 import Image from 'next/image'
 import { AnimatePresence } from 'framer-motion';
 import { motion } from 'framer-motion';
@@ -571,6 +571,14 @@ function Nav({
         highlight: true,
       },
       {
+        key: 'pulse',
+        label: 'PULSE 3.0',
+        href: '/pulse',
+        icon: Hexagon,
+        active: pathname === '/pulse',
+        highlight: true,
+      },
+      {
         key: 'group-buy',
         label: 'Group Buy',
         href: '/group-buy',
@@ -668,6 +676,14 @@ function Nav({
                     <span className='font-medium'>FreshPulse</span>
                   </span>
                   <span className='text-xs uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)] transition group-hover:text-white'>Explore</span>
+                </Link>}
+
+                {normalizedRole === "user" && <Link href={"/pulse"} className='group flex items-center justify-between gap-3 rounded-[18px] border border-transparent px-3 py-3 text-white transition hover:border-[var(--freshiby-border)] hover:bg-white/6' onClick={() => setOpen(false)}>
+                  <span className='flex items-center gap-3'>
+                    <Hexagon className='h-5 w-5 text-[#A78BFA]' />
+                    <span className='font-medium'>PULSE Network</span>
+                  </span>
+                  <span className='text-xs uppercase tracking-[0.18em] text-[var(--freshiby-text-soft)] transition group-hover:text-white'>DGP</span>
                 </Link>}
 
                 {normalizedRole === "user" && <Link href={"/for-you"} className='group flex items-center justify-between gap-3 rounded-[18px] border border-transparent px-3 py-3 text-white transition hover:border-[var(--freshiby-border)] hover:bg-white/6' onClick={() => setOpen(false)}>

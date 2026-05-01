@@ -6,6 +6,7 @@ calls LLM, and returns natural language predictions.
 
 from datetime import datetime, timedelta
 from chatbot.llm_client import LLMClient
+from chatbot.rag_retriever import rag_retrieve
 
 llm_client = LLMClient()
 
@@ -54,7 +55,13 @@ FRESHIBY is a Demand-First Grocery Delivery Marketplace featuring regular purcha
 You are talking to a user with the role: {user_role}. Their name is {user_name}.
 Help users with general queries about their orders, products, store information, and grocery shopping tips.
 If the user asks to place an order, first ask for any missing details (product name, quantity). Once you have all the details, you MUST output exactly this text format at the end of your message: [PLACE_ORDER: "Product Name" | Quantity]
-Keep responses concise, friendly, and helpful. If a user asks a prediction-type question, suggest they switch to Prediction Mode for a more accurate answer."""
+Keep responses concise, friendly, and helpful. If a user asks a prediction-type question, suggest they switch to Prediction Mode for a more accurate answer.
+
+RELEVANT CONTEXT (from database retrieval):
+Query Intent: {rag_intent}
+{rag_context}
+
+Use the above context to give accurate, data-backed answers. If the context contains product information, cite prices and stock levels. If it has demand/trend data, mention what's popular."""
 
 
 async def generate_prediction(
@@ -84,10 +91,23 @@ async def generate_prediction(
 
 
 async def _handle_normal_mode(question: str, user_data: dict) -> dict:
-    """Handle normal support mode — just LLM with basic system prompt."""
+    """Handle normal support mode — RAG-augmented LLM."""
+    # RAG: Retrieve relevant context
+    rag_result = {"intent": "general", "context": "No additional context.", "sources": {}}
+    try:
+        rag_result = await rag_retrieve(
+            query=question,
+            user_id=user_data.get("user_id", "anonymous"),
+            db=user_data.get("db"),
+        )
+    except Exception as e:
+        print(f"[RAG] Retrieval error (non-fatal): {e}")
+
     prompt = NORMAL_MODE_PROMPT.format(
         user_role=user_data.get("user_role", "user"),
-        user_name=user_data.get("user_name", "User")
+        user_name=user_data.get("user_name", "User"),
+        rag_intent=rag_result.get("intent", "general"),
+        rag_context=rag_result.get("context", "No context available."),
     )
     response = await llm_client.generate(prompt, question)
     
@@ -98,13 +118,15 @@ async def _handle_normal_mode(question: str, user_data: dict) -> dict:
         "answer": response,
         "mode": "normal",
         "confidence": None,
+        "rag_sources": rag_result.get("sources", {}),
+        "rag_intent": rag_result.get("intent", "general"),
     }
 
 
 async def _handle_prediction_mode(
     user_id: str, question: str, db, models: dict
 ) -> dict:
-    """Handle prediction mode — full context injection pipeline."""
+    """Handle prediction mode — RAG + ML context injection pipeline."""
 
     # Step 1: Fetch user's data from MongoDB
     user_data = await _fetch_user_data(user_id, db)
@@ -112,19 +134,28 @@ async def _handle_prediction_mode(
     # Step 2: Get ML model outputs for this user
     ml_outputs = _get_ml_outputs(user_id, db, models)
 
-    # Step 3: Merge user data with ML outputs
+    # Step 3: RAG — retrieve relevant context
+    rag_result = {"intent": "general", "context": "", "sources": {}}
+    try:
+        rag_result = await rag_retrieve(query=question, user_id=user_id, db=db)
+    except Exception as e:
+        print(f"[RAG] Prediction retrieval error: {e}")
+
+    # Step 4: Merge all context
     context = {**user_data, **ml_outputs}
 
-    # Step 4: Build the context-injected prompt
+    # Step 5: Build the context-injected prompt + RAG context
     system_prompt = SYSTEM_PROMPT_TEMPLATE.format(**context)
+    if rag_result.get("context"):
+        system_prompt += f"\n\nADDITIONAL CONTEXT (RAG Retrieved):\nIntent: {rag_result['intent']}\n{rag_result['context']}"
 
-    # Step 5: Call LLM with full context
+    # Step 6: Call LLM with full context
     response = await llm_client.generate(system_prompt, question)
 
     # Process order triggers
     response, order_placed = await _process_order_trigger(response, user_id, db)
 
-    # Step 6: Extract confidence if mentioned in response
+    # Step 7: Extract confidence
     confidence = _extract_confidence(response)
 
     return {
@@ -132,6 +163,8 @@ async def _handle_prediction_mode(
         "mode": "prediction",
         "confidence": confidence,
         "data_points_used": len([v for v in context.values() if v and v != "N/A"]),
+        "rag_sources": rag_result.get("sources", {}),
+        "rag_intent": rag_result.get("intent", "general"),
     }
 
 

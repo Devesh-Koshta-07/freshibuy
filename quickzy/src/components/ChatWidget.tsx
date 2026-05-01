@@ -23,12 +23,19 @@ import {
    Embeds on every page via layout.tsx.
 ────────────────────────────────────────────────────────── */
 
+interface RagInfo {
+  intent: string | null;
+  sources: Record<string, number> | null;
+  dataPointsUsed: number;
+}
+
 interface Message {
   id: string;
   role: "user" | "bot";
   content: string;
   mode: "normal" | "prediction";
   confidence?: number | null;
+  rag?: RagInfo | null;
   timestamp: Date;
 }
 
@@ -143,6 +150,17 @@ function MessageBubble({
                   }}
                 />
                 Confidence: {msg.confidence}%
+              </div>
+            )}
+
+            {/* RAG Source Badges */}
+            {msg.rag?.sources && Object.values(msg.rag.sources).some(v => v > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
+                <span className="text-[9px] font-bold uppercase tracking-wider text-white/30">Sources:</span>
+                {(msg.rag.sources.products ?? 0) > 0 && <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-300">📦 {msg.rag.sources.products} products</span>}
+                {(msg.rag.sources.orders ?? 0) > 0 && <span className="rounded-full bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-blue-300">🛒 {msg.rag.sources.orders} orders</span>}
+                {(msg.rag.sources.demands ?? 0) > 0 && <span className="rounded-full bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-violet-300">📊 {msg.rag.sources.demands} demands</span>}
+                {(msg.rag.sources.clusters ?? 0) > 0 && <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-amber-300">⚡ {msg.rag.sources.clusters} clusters</span>}
               </div>
             )}
           </div>
@@ -271,6 +289,7 @@ export default function ChatWidget() {
         content: data.answer || "Sorry, I couldn't process that request.",
         mode: data.mode || "normal",
         confidence: data.confidence,
+        rag: data.rag || null,
         timestamp: new Date(),
       };
 

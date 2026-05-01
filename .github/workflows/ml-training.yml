@@ -1,0 +1,124 @@
+name: ML Model Training (Simulation + Retrain)
+
+on:
+  schedule:
+    # Run every Sunday at 3:00 AM IST (Saturday 9:30 PM UTC)
+    - cron: '30 21 * * 6'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Training mode'
+        required: true
+        default: 'simulate-and-train'
+        type: choice
+        options:
+          - simulate-and-train
+          - retrain-only
+      simulation_days:
+        description: 'Simulation days (only for simulate-and-train)'
+        required: false
+        default: '90'
+        type: string
+
+jobs:
+  # ─── Job 1: Full Simulation → Train Pipeline ───
+  simulate-and-train:
+    if: ${{ github.event_name == 'schedule' || github.event.inputs.mode == 'simulate-and-train' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout ML service
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: quickzy-ml
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: quickzy-ml/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r quickzy-ml/requirements.txt
+
+      - name: Run simulation (generate synthetic data)
+        working-directory: quickzy-ml
+        env:
+          MONGODB_URL: ${{ secrets.MONGODB_URL }}
+        run: |
+          echo "=== Running 90-day marketplace simulation ==="
+          python -m simulation.run_simulation \
+            --days ${{ github.event.inputs.simulation_days || '90' }} \
+            --seed-mongo
+          echo "=== Simulation complete ==="
+          cat simulation_output/summary.md | head -30
+
+      - name: Train all ML models
+        working-directory: quickzy-ml
+        env:
+          MONGODB_URL: ${{ secrets.MONGODB_URL }}
+        run: |
+          echo "=== Training all ML models ==="
+          python train_all.py
+          echo "=== Training complete ==="
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-models-${{ github.run_number }}
+          path: quickzy-ml/model_artifacts/
+          retention-days: 14
+
+      - name: Upload simulation output
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulation-output-${{ github.run_number }}
+          path: quickzy-ml/simulation_output/
+          retention-days: 14
+
+      - name: Notify via ML service endpoint
+        if: always()
+        continue-on-error: true
+        run: |
+          STATUS=${{ job.status }}
+          echo "Training job finished with status: $STATUS"
+          # Ping the ML service health endpoint
+          curl -sf "${{ vars.ML_SERVICE_URL }}/health" || true
+
+  # ─── Job 2: Retrain Only (no simulation) ───
+  retrain-only:
+    if: ${{ github.event.inputs.mode == 'retrain-only' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout ML service
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: quickzy-ml
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+          cache-dependency-path: quickzy-ml/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r quickzy-ml/requirements.txt
+
+      - name: Train all ML models (from existing DB data)
+        working-directory: quickzy-ml
+        env:
+          MONGODB_URL: ${{ secrets.MONGODB_URL }}
+        run: |
+          echo "=== Retraining all ML models from live DB ==="
+          python train_all.py
+          echo "=== Retraining complete ==="
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-models-retrain-${{ github.run_number }}
+          path: quickzy-ml/model_artifacts/
+          retention-days: 14

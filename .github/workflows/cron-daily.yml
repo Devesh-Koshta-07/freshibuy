@@ -11,12 +11,30 @@ jobs:
     steps:
       - name: Escrow Settlement
         run: |
-          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/escrow-settlement
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/escrow-settlement"
 
       - name: Credit Expiry
         run: |
-          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/credit-expiry
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/credit-expiry"
 
       - name: Boost Billing
         run: |
-          curl -f -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" ${{ vars.BASE_URL }}/api/cron/boost-billing
+          curl -f \
+            -H "x-cron-secret: ${{ secrets.CRON_SECRET }}" \
+            -H "x-vercel-protection-bypass: ${{ secrets.VERCEL_AUTOMATION_BYPASS }}" \
+            "${{ vars.BASE_URL }}/api/cron/boost-billing"
+
+      - name: ML Model Retrain (daily incremental)
+        continue-on-error: true
+        run: |
+          curl -sf -X POST \
+            "${{ vars.ML_SERVICE_URL }}/retrain?secret=${{ secrets.ML_ADMIN_KEY }}" \
+            -H "Content-Type: application/json" \
+            --max-time 300
+

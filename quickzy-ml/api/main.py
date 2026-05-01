@@ -165,6 +165,10 @@ app = FastAPI(
 from api.b2b_routes import router as b2b_router
 app.include_router(b2b_router)
 
+# Register MCP (Model Context Protocol) tool endpoints
+from chatbot.mcp_server import register_mcp_routes
+register_mcp_routes(app)
+
 # CORS — allow FRESHIBY frontend to call this service
 frontend_url = os.getenv("FRONTEND_URL", "*")
 origins = [url.strip() for url in frontend_url.split(",")] if frontend_url != "*" else ["*"]
@@ -191,6 +195,103 @@ class PredictResponse(BaseModel):
     mode: str
     confidence: int | None = None
     data_points_used: int | None = None
+    rag_sources: dict | None = None
+    rag_intent: str | None = None
+
+
+# ─── Admin: Retrain & Simulation Endpoints ───
+
+class RetrainResponse(BaseModel):
+    status: str
+    models_trained: list[str]
+    errors: list[str]
+    elapsed_seconds: float
+
+
+@app.post("/retrain", response_model=RetrainResponse, tags=["admin"])
+async def retrain_models(secret: str = ""):
+    """Force-retrain all ML models from current DB data."""
+    import time as _time
+
+    admin_key = os.getenv("ML_ADMIN_KEY", "")
+    if admin_key and secret != admin_key:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+
+    start = _time.time()
+    trained = []
+    errors = []
+
+    db = get_db()
+    all_models_list = [
+        ("collab", collab_model), ("content", content_model),
+        ("sequence", sequence_model), ("churn", churn_model),
+        ("demand", demand_model), ("sales", sales_model),
+        ("smart_matcher", smart_matcher), ("pricing", pricing_engine),
+        ("fraud", fraud_detector), ("combo", combo_builder),
+    ]
+
+    for name, model in all_models_list:
+        try:
+            model.train(db)
+            model.save()
+            trained.append(name)
+        except Exception as e:
+            errors.append(f"{name}: {str(e)}")
+
+    return RetrainResponse(
+        status="complete",
+        models_trained=trained,
+        errors=errors,
+        elapsed_seconds=round(_time.time() - start, 1),
+    )
+
+
+@app.post("/simulate-and-train", response_model=RetrainResponse, tags=["admin"])
+async def simulate_and_train(days: int = 90, secret: str = ""):
+    """Run marketplace simulation to generate fresh data, then retrain all models."""
+    import time as _time
+
+    admin_key = os.getenv("ML_ADMIN_KEY", "")
+    if admin_key and secret != admin_key:
+        raise HTTPException(status_code=403, detail="Invalid admin key")
+
+    start = _time.time()
+    trained = []
+    errors = []
+
+    # Step 1: Run simulation
+    try:
+        from simulation.run_simulation import run as run_sim
+        sim_result = run_sim(days=days, seed_mongo=True)
+        print(f"[ML] Simulation complete: {sim_result}")
+    except Exception as e:
+        errors.append(f"simulation: {str(e)}")
+
+    # Step 2: Retrain all models on fresh data
+    db = get_db()
+    all_models_list = [
+        ("collab", collab_model), ("content", content_model),
+        ("sequence", sequence_model), ("churn", churn_model),
+        ("demand", demand_model), ("sales", sales_model),
+        ("smart_matcher", smart_matcher), ("pricing", pricing_engine),
+        ("fraud", fraud_detector), ("combo", combo_builder),
+    ]
+
+    for name, model in all_models_list:
+        try:
+            model.train(db)
+            model.save()
+            trained.append(name)
+        except Exception as e:
+            errors.append(f"{name}: {str(e)}")
+
+    return RetrainResponse(
+        status="complete",
+        models_trained=trained,
+        errors=errors,
+        elapsed_seconds=round(_time.time() - start, 1),
+    )
+
 
 
 class RecommendRequest(BaseModel):

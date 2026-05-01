@@ -2,6 +2,7 @@ import connectDB from "@/lib/db"
 import Order from "@/models/order.model"
 import EscrowLedger from "@/models/escrowLedger.model"
 import { notify } from "@/lib/notifier"
+import { accumulateCommercePool } from "@/lib/commercePoolAccumulator"
 import { NextRequest, NextResponse } from "next/server"
 import mongoose from "mongoose"
 
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     await connectDB()
 
     const order = await Order.findById(body.orderId)
-      .select("_id status deliveryAt user store")
+      .select("_id status deliveryAt user store totalAmount address")
       .lean()
 
     if (!order) {
@@ -73,11 +74,35 @@ export async function POST(request: NextRequest) {
       }).catch(() => {})
     }
 
+    // PULSE 3.0 — Accumulate Commerce Pool from delivered order GMV
+    let poolContribution = 0
+    if ((order as any).totalAmount && (order as any).address?.city) {
+      const poolResult = await accumulateCommercePool({
+        city: (order as any).address.city,
+        area: (order as any).address.fullAddress,
+        orderTotal: (order as any).totalAmount,
+      })
+      poolContribution = poolResult.contributed
+    }
+
+    // PULSE 3.0 — Award DGP for completed purchase
+    try {
+      const { awardDGP } = await import('@/lib/dgpRewards')
+      if (order.user) {
+        await awardDGP({
+          userId: String(order.user),
+          categoryPath: 'grocery/order',
+          action: 'purchase',
+        })
+      }
+    } catch { /* DGP award non-critical */ }
+
     return NextResponse.json({
       message: "Delivery confirmed, T+2 settlement countdown started.",
       orderId: body.orderId,
       deliveredAt: deliveredAt.toISOString(),
       holdUntil: holdUntil.toISOString(),
+      poolContribution,
     })
   } catch (error) {
     console.error("[cron/delivery-confirm] POST error:", error)
